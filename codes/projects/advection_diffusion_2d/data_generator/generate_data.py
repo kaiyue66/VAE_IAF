@@ -143,9 +143,7 @@ def main():
     save_state(filepaths, np.arange(options.num_obs_points), all_states, all_states)
 
     # 保存观测点坐标
-    obs_path = os.path.join(filepaths.directory_observations,
-                            filepaths.filename_obs_points)
-    np.savetxt(obs_path, obs_points, delimiter=',')
+    np.savetxt(filepaths.obs_points, obs_points, delimiter=',')
 
     print("Data generation complete.")
 

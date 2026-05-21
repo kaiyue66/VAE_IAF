@@ -8,55 +8,55 @@ def save_prior(filepaths, prior_mean,
 
     #=== Mean ===#
     df_prior_mean = pd.DataFrame({'prior_mean': prior_mean.flatten()})
-    df_prior_mean.to_csv(filepaths.prior_mean + '.csv', index=False)
+    df_prior_mean.to_csv(filepaths.prior_mean, index=False)
 
     #=== Covariance ===#
     df_prior_covariance = pd.DataFrame({'prior_covariance': prior_covariance.flatten()})
-    df_prior_covariance.to_csv(filepaths.prior_covariance + '.csv', index=False)
+    df_prior_covariance.to_csv(filepaths.prior_covariance, index=False)
 
     #=== Covariance Inverse ===#
     df_prior_covariance_inverse = pd.DataFrame(
             {'prior_covariance_inverse': prior_covariance_inverse.flatten()})
-    df_prior_covariance_inverse.to_csv(filepaths.prior_covariance_inverse + '.csv', index=False)
+    df_prior_covariance_inverse.to_csv(filepaths.prior_covariance_inverse, index=False)
 
     #=== Covariance Cholesky ===#
     df_prior_covariance_cholesky = pd.DataFrame(
             {'prior_covariance_cholesky': prior_covariance_cholesky.flatten()})
     df_prior_covariance_cholesky.to_csv(
-            filepaths.prior_covariance_cholesky + '.csv', index=False)
+            filepaths.prior_covariance_cholesky, index=False)
 
     #=== Covariance Cholesky Inverse ===#
     df_prior_covariance_cholesky_inverse = pd.DataFrame(
             {'prior_covariance_cholesky_inverse': prior_covariance_cholesky_inverse.flatten()})
     df_prior_covariance_cholesky_inverse.to_csv(
-            filepaths.prior_covariance_cholesky_inverse + '.csv', index=False)
+            filepaths.prior_covariance_cholesky_inverse, index=False)
 
 def load_prior(filepaths, dimensions):
 
     #=== Mean ===#
-    df_prior_mean = pd.read_csv(filepaths.prior_mean + '.csv')
+    df_prior_mean = pd.read_csv(filepaths.prior_mean)
     prior_mean = df_prior_mean.to_numpy()
 
     #=== Covariance ===#
-    df_prior_covariance = pd.read_csv(filepaths.prior_covariance + '.csv')
+    df_prior_covariance = pd.read_csv(filepaths.prior_covariance)
     prior_covariance = df_prior_covariance.to_numpy()
     prior_covariance = prior_covariance.reshape((dimensions, dimensions))
 
     #=== Covariance Inverse ===#
     df_prior_covariance_inverse =\
-            pd.read_csv(filepaths.prior_covariance_inverse + '.csv')
+            pd.read_csv(filepaths.prior_covariance_inverse)
     prior_covariance_inverse = df_prior_covariance_inverse.to_numpy()
     prior_covariance_inverse = prior_covariance_inverse.reshape((dimensions, dimensions))
 
     #=== Covariance Cholesky ===#
     df_prior_covariance_cholesky =\
-            pd.read_csv(filepaths.prior_covariance_cholesky + '.csv')
+            pd.read_csv(filepaths.prior_covariance_cholesky)
     prior_covariance_cholesky = df_prior_covariance_cholesky.to_numpy()
     prior_covariance_cholesky = prior_covariance_cholesky.reshape((dimensions, dimensions))
 
     #=== Covariance Cholesky Inverse ===#
     df_covariance_cholesky_inverse =\
-            pd.read_csv(filepaths.prior_covariance_cholesky_inverse + '.csv')
+            pd.read_csv(filepaths.prior_covariance_cholesky_inverse)
     prior_covariance_cholesky_inverse = df_covariance_cholesky_inverse.to_numpy()
     prior_covariance_cholesky_inverse =\
             prior_covariance_cholesky_inverse.reshape((dimensions, dimensions))

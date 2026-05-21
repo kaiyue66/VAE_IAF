@@ -27,18 +27,18 @@ class FilePaths:
             os.makedirs(d, exist_ok=True)
 
         # 文件名模板（与 dataset_io.py 和 prior_io.py 一致）
-        self.filename_prior_mean = 'prior_mean.csv'
-        self.filename_prior_covariance = 'prior_covariance.csv'
-        self.filename_prior_covariance_inverse = 'prior_covariance_inverse.csv'
-        self.filename_prior_covariance_cholesky = 'prior_covariance_cholesky.csv'
-        self.filename_prior_covariance_cholesky_inverse = 'prior_covariance_cholesky_inverse.csv'
-        self.filename_parameter = 'parameter.csv'
-        self.filename_state_full = 'state_full.csv'
-        self.filename_obs_indices = 'obs_indices.csv'
-        self.filename_state_obs = 'state_obs.csv'
-        self.filename_obs_points = 'obs_points.csv'
-        self.filename_obs_values = 'obs_values.csv'
-        self.filename_obs_noise = 'obs_noise.csv'
+        self.filename_prior_mean = 'prior_mean'
+        self.filename_prior_covariance = 'prior_covariance'
+        self.filename_prior_covariance_inverse = 'prior_covariance_inverse'
+        self.filename_prior_covariance_cholesky = 'prior_covariance_cholesky'
+        self.filename_prior_covariance_cholesky_inverse = 'prior_covariance_cholesky_inverse'
+        self.filename_parameter = 'parameter'
+        self.filename_state_full = 'state_full'
+        self.filename_obs_indices = 'obs_indices'
+        self.filename_state_obs = 'state_obs'
+        self.filename_obs_points = 'obs_points'
+        self.filename_obs_values = 'obs_values'
+        self.filename_obs_noise = 'obs_noise'
 
         # 完整路径属性（供 dataset_io.py 和 prior_io.py 使用）
         self.prior_mean = os.path.join(self.directory_prior, self.filename_prior_mean)
@@ -50,3 +50,4 @@ class FilePaths:
         self.state_full = os.path.join(self.directory_states, self.filename_state_full)
         self.obs_indices = os.path.join(self.directory_observations, self.filename_obs_indices)
         self.state_obs = os.path.join(self.directory_observations, self.filename_state_obs)
+        self.obs_points = os.path.join(self.directory_observations, self.filename_obs_points)
