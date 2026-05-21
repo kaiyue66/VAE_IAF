@@ -17,18 +17,11 @@ class FilePaths:
         ################
         #=== Defining Filenames ===#
         data_options = 'm%d_n%d'%(options.mesh_dimensions, options.parameter_dimensions)
-
-        #=== Override base directory for advection‑diffusion 2D ===#
-        if hasattr(options, 'advection_diffusion') and options.advection_diffusion == 1:
-            self.directory_dataset = '/home/jlzhao/uq-vae/datasets/advection_diffusion_2d/'
-            project_name = 'advection_diffusion_2d'
-        else:
-            self.directory_dataset = '../../../../../datasets/simple_1d/'
-            if hasattr(options, 'continuous_linear_sin') and options.continuous_linear_sin == 1:
-                project_name = 'continuous_linear_sin_1d'
-            if hasattr(options, 'continuous_linear_uniform') and options.continuous_linear_uniform == 1:
-                project_name = 'continuous_linear_uniform_1d'
-
+        self.directory_dataset = '/home/jlzhao/uq-vae/datasets/simple_1d/'
+        if hasattr(options, 'discrete_polynomial') and options.discrete_polynomial == 1:
+            project_name = 'discrete_polynomial_1d'
+        if hasattr(options, 'discrete_exponential') and options.discrete_exponential == 1:
+            project_name = 'discrete_exponential_1d'
         self.directory_dataset += project_name + '/' + data_options + '/'
         if not os.path.exists(self.directory_dataset):
                 os.makedirs(self.directory_dataset)
@@ -43,21 +36,22 @@ class FilePaths:
         if hasattr(options, 'prior_type_identity') and options.prior_type_identity == 1:
             prior_string = self.prior_string('identity',
                     options.prior_mean_identity)
-        elif hasattr(options, 'prior_type_laplacian') and options.prior_type_laplacian == 1:
+        if hasattr(options, 'prior_type_diag') and options.prior_type_diag == 1:
+            prior_string = self.prior_string_diag('diag',
+                    options.prior_mean_diag)
+        if hasattr(options, 'prior_type_full') and options.prior_type_full == 1:
+            prior_string = self.prior_string_full('full',
+                    options.prior_mean_full)
+        if hasattr(options, 'prior_type_laplacian') and options.prior_type_laplacian == 1:
             prior_string = self.prior_string('laplacian',
                     options.prior_mean_laplacian)
-        elif hasattr(options, 'prior_type_full') and options.prior_type_full == 1:
-            prior_string = self.prior_string('full',
-                    options.prior_mean_full)
-        else:
-            prior_string = 'unknown'
 
         ################
         #   Datasets   #
         ################
         #=== Forward Operator ===#
-        self.forward_vector = self.directory_dataset +\
-                project_name + '_forward_vector_' +\
+        self.forward_matrix = self.directory_dataset +\
+                project_name + '_forward_matrix_' +\
                 data_options
 
         #=== Parameters ===#
@@ -84,7 +78,7 @@ class FilePaths:
         self.prior_covariance = self.directory_dataset +\
                 'prior_covariance_' + data_options + '_' + prior_string
         self.prior_covariance_inverse = self.directory_dataset +\
-                'prior_covariance_inverse' + data_options + '_' + prior_string
+                'prior_covariance_inverse_' + data_options + '_' + prior_string
         self.prior_covariance_cholesky = self.directory_dataset +\
                 'prior_covariance_cholesky_' + data_options + '_' + prior_string
         self.prior_covariance_cholesky_inverse = self.directory_dataset +\
@@ -98,10 +92,12 @@ class FilePaths:
 ###############################################################################
 #                               Prior Strings                                 #
 ###############################################################################
-    def prior_string(self, prior_type, mean):
+    def prior_string_diag(self, prior_type, mean):
         mean_string = value_to_string(mean)
+
         return '%s_%s'%(prior_type, mean_string)
 
-    def prior_string_laplacian(self, prior_type, mean):
+    def prior_string_full(self, prior_type, mean):
         mean_string = value_to_string(mean)
+
         return '%s_%s'%(prior_type, mean_string)
