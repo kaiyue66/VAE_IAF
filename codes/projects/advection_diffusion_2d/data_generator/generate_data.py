@@ -1,30 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-'''Generates training and testing data
+'''Generates training and testing data for 2D advection‑diffusion equation.
 
-The parameter-of-interest is a discretization of a continuous function on a one
-dimensional domain.
+The parameter‑of‑interest is a discretization of a continuous random field on a
+two‑dimensional unit square. The forward model is solved with FEniCS.
 
-Whilst you can toggle what objects are generated,
-all generated objects will be loaded by default.
-
-In preparation for generating data, the code will:
-    1) Instantiate an Options class containing the set options
-    2) Construct the project specific FilePaths class from the options
-       attributes
-
-You will need to specify:
-    - In Options:
-        - Whether to construct and save the forward operator matrices
-        - Whether to construct the prior related objects
-        - Whether to draw and save parameters from the prior
-        - The forward operator
-        - Whether to generate training or testing data
-        - Whether to plot the drawn parameters and corresponding states
-
-Outputs will be stored in the directories designated by the FilePaths class
+Outputs will be stored in the directories designated by the FilePaths class.
 
 Author: Hwan Goh, Oden Institute, Austin, Texas 2020
+         (modified for 2D advection‑diffusion)
 '''
 import os
 import sys
@@ -39,15 +23,11 @@ from utils_io.value_to_string import value_to_string
 
 # Import data generator codes
 from filepaths import FilePaths
-from prior_laplace_finite_difference import prior_laplace_finite_difference
 from prior_io import save_prior, load_prior
-from forward_functions import continuous_linear
 from dataset_io import save_parameter, save_state, load_parameter
-from plot_1d import plot_1d
 
-# Import project utilities
-from utils_project.construct_system_matrices_continuous_linear import\
-        construct_system_matrices, load_system_matrices
+# Import FEniCS
+import dolfin as fe
 
 import pdb #Equivalent of keyboard in MATLAB, just add "pdb.set_trace()"
 
@@ -56,13 +36,12 @@ import pdb #Equivalent of keyboard in MATLAB, just add "pdb.set_trace()"
 ###############################################################################
 class Options:
     #=== IO Options ===%
-    construct_and_save_matrices = True
+    construct_and_save_matrices = False   # not used for 2D
     construct_prior = True
     draw_and_save_parameters = True
 
     #=== Data Type ===#
-    continuous_linear_sin = False
-    continuous_linear_uniform = True
+    advection_diffusion = 1
 
     #=== Select Train or Test Set ===#
     generate_train_data = True
@@ -70,25 +49,19 @@ class Options:
 
     #=== Data Properties ===#
     num_data = 5000
-    mesh_dimensions = 50
-    parameter_dimensions = mesh_dimensions
-    num_obs_points = 1
+    mesh_dimensions = 450
+    parameter_dimensions = 450
+    num_obs_points = 10
 
-    #=== Identity Prior ===#
-    prior_type_identity = True
-    prior_mean_identity = 1
-
-    #=== Laplacian Prior ===#
-    prior_type_laplacian = False
-    prior_mean_laplacian = 1
+    #=== Prior (full RBF) ===#
+    prior_type_full = True
+    prior_mean_full = 2.0
+    prior_variance = 2.0
+    prior_corr = 0.3
 
     #=== Plotting ===#
     plot_parameters = False
     plot_states = False
-    plot_parameters_y_axis_min = 0
-    plot_parameters_y_axis_max = 2
-    plot_states_y_axis_min = 0
-    plot_states_y_axis_max = 10
 
     #=== Random Seed ===#
     random_seed = 4
@@ -106,85 +79,109 @@ if __name__ == "__main__":
     #=== File Paths ===#
     filepaths = FilePaths(options)
 
+    #=== Create output directory ===#
+    if not os.path.exists(filepaths.directory_dataset):
+        os.makedirs(filepaths.directory_dataset)
+
     ###############################
     #   Generate and Save Prior   #
     ###############################
-    #=== Mesh ===#
-    mesh = np.linspace(0, 1, options.mesh_dimensions, endpoint = True)
+    #=== Build 2D mesh (UnitSquareMesh(14,29) → 450 nodes) ===#
+    mesh = fe.UnitSquareMesh(14, 29)
+    V = fe.FunctionSpace(mesh, 'CG', 1)
+    coords = V.tabulate_dof_coordinates()
+    n_dofs = coords.shape[0]
+    assert n_dofs == options.parameter_dimensions, \
+        f"Expected {options.parameter_dimensions} DOFs, got {n_dofs}"
 
-    #=== Construct and Save Prior ===#
-    if options.construct_prior == True and options.generate_test_data == False:
-        if options.prior_type_identity == True:
-            prior_mean = options.prior_mean_identity*np.ones(options.parameter_dimensions)
-            prior_covariance = np.eye(options.parameter_dimensions)
-            prior_covariance_inverse = np.eye(options.parameter_dimensions)
-            prior_covariance_cholesky = np.eye(options.parameter_dimensions)
-            prior_covariance_cholesky_inverse = np.eye(options.parameter_dimensions)
-        if options.prior_type_laplacian == True:
-            prior_mean = options.prior_mean_laplacian*np.ones(options.parameter_dimensions)
-            prior_covariance,\
-            prior_covariance_cholesky,\
-            prior_covariance_cholesky_inverse\
-            = prior_laplace_finite_difference(mesh)
-        save_prior(filepaths, prior_mean, prior_covariance, prior_covariance_inverse,
+    #=== Construct RBF covariance matrix ===#
+    # distance matrix
+    diff = coords[:, np.newaxis, :] - coords[np.newaxis, :, :]
+    dist = np.linalg.norm(diff, axis=-1)
+    # squared exponential kernel
+    prior_covariance = options.prior_variance * \
+        np.exp(- (dist ** 2) / (2 * options.prior_corr ** 2))
+    # Cholesky decomposition
+    prior_covariance_cholesky = np.linalg.cholesky(prior_covariance)
+    prior_covariance_inverse = np.linalg.inv(prior_covariance)
+    prior_covariance_cholesky_inverse = np.linalg.inv(prior_covariance_cholesky)
+    prior_mean = options.prior_mean_full * np.ones(options.parameter_dimensions)
+
+    #=== Save prior ===#
+    if options.construct_prior and not options.generate_test_data:
+        save_prior(filepaths, prior_mean,
+                   prior_covariance, prior_covariance_inverse,
                    prior_covariance_cholesky, prior_covariance_cholesky_inverse)
-
-    ######################
-    #   Forward Matrix   #
-    ######################
-    if options.construct_and_save_matrices == 1:
-        if not os.path.exists(filepaths.directory_dataset):
-            os.makedirs(filepaths.directory_dataset)
-        construct_system_matrices(filepaths, options, mesh)
-    forward_vector = load_system_matrices(options, filepaths)
 
     ##############################
     #   Generate and Save Data   #
     ##############################
-    #=== Draw From Prior ===#
-    if options.draw_and_save_parameters == 1:
+    #=== Draw parameters from prior ===#
+    if options.draw_and_save_parameters:
         parameter = np.zeros((options.num_data, options.parameter_dimensions))
-        prior_mean, _, _, prior_covariance_cholesky, _ = load_prior(filepaths,
-                                                                 options.parameter_dimensions)
-        for m in range(0, options.num_data):
+        for m in range(options.num_data):
             epsilon = np.random.normal(0, 1, options.parameter_dimensions)
-            parameter[m,:] = np.matmul(prior_covariance_cholesky, epsilon) + prior_mean.T
-        if not os.path.exists(filepaths.directory_dataset):
-            os.makedirs(filepaths.directory_dataset)
-        df_parameter= pd.DataFrame({'parameter': parameter.flatten()})
+            parameter[m, :] = prior_covariance_cholesky @ epsilon + prior_mean
+        # save parameter csv (same format as original)
+        df_parameter = pd.DataFrame({'parameter': parameter.flatten()})
         df_parameter.to_csv(filepaths.parameter + '.csv', index=False)
 
-    #=== Load Parameters ===#
+    #=== Load parameters (re‑read from csv to match original workflow) ===#
     parameter = load_parameter(filepaths, options.parameter_dimensions, options.num_data)
 
-    #=== Plot Parameters ===#
-    if options.plot_parameters == True:
-        for m in range(0, options.num_data):
-            plot_1d(parameter[m,:], filepaths.directory_figures + '/' + 'parameters_%d.png'%(m),
-                    options.parameter_dimensions,
-                    options.plot_parameters_y_axis_min, options.plot_parameters_y_axis_max,
-                    '', 'Parameter Number', 'Value')
+    #=== Time stepping parameters ===#
+    dt = 0.1
+    T_final = 0.2   # we only need state at t=0.2
+    num_steps = int(T_final / dt)
 
-    #=== Generate State ===#
-    state = np.zeros((options.num_data, 1))
-    for m in range(0, options.num_data):
-        state[m] = continuous_linear(parameter[m,:], forward_vector)
+    #=== FEniCS variational form ===#
+    # trial/test functions
+    c = fe.TrialFunction(V)
+    v = fe.TestFunction(V)
+    c_n = fe.Function(V)   # previous time step
 
-    #=== Generate Observation Data ===#
+    # advection velocity (constant)
+    vel = fe.Constant((1.0, 0.5))
+    kappa = fe.Constant(0.001)
+
+    # bilinear form (implicit Euler)
+    F = (c * v * fe.dx
+         - c_n * v * fe.dx
+         + dt * fe.dot(vel, fe.grad(c)) * v * fe.dx
+         + dt * kappa * fe.dot(fe.grad(c), fe.grad(v)) * fe.dx)
+    a, L = fe.lhs(F), fe.rhs(F)
+
+    #=== Pre‑allocate state array ===#
+    state = np.zeros((options.num_data, options.mesh_dimensions))
+
+    #=== Loop over each parameter sample ===#
+    for m in range(options.num_data):
+        # initial condition = parameter field
+        c_n.vector()[:] = parameter[m, :]
+
+        # time loop
+        for n in range(num_steps):
+            # solve linear system
+            A = fe.assemble(a)
+            b = fe.assemble(L)
+            fe.solve(A, c_n.vector(), b)
+
+        # store final state
+        state[m, :] = c_n.vector()[:]
+
+    #=== Generate observation indices (random 10 DOFs) ===#
     np.random.seed(options.random_seed)
     obs_indices = np.sort(
-            np.random.choice(
-                range(0, 1), options.num_obs_points, replace = False))
-    state_obs = state[:,obs_indices]
+        np.random.choice(
+            range(options.mesh_dimensions),
+            options.num_obs_points,
+            replace=False
+        )
+    )
+    state_obs = state[:, obs_indices]
 
-    #=== Plot States ===#
-    if options.plot_states == True:
-        plot_1d(state, filepaths.directory_figures + '/' + 'states.png',
-                options.num_data,
-                options.plot_states_y_axis_min, options.plot_states_y_axis_max,
-                '', 'Datapoint', 'Value')
-
-    #=== Save Dataset ====#
+    #=== Save dataset using original IO functions ===#
     save_parameter(filepaths, parameter)
     save_state(filepaths, obs_indices, state, state_obs)
+
     print('Data Generated and Saved')

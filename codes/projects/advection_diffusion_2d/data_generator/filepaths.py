@@ -17,11 +17,18 @@ class FilePaths:
         ################
         #=== Defining Filenames ===#
         data_options = 'm%d_n%d'%(options.mesh_dimensions, options.parameter_dimensions)
-        self.directory_dataset = '../../../../../datasets/simple_1d/'
-        if hasattr(options, 'continuous_linear_sin') and options.continuous_linear_sin == 1:
-            project_name = 'continuous_linear_sin_1d'
-        if hasattr(options, 'continuous_linear_uniform') and options.continuous_linear_uniform == 1:
-            project_name = 'continuous_linear_uniform_1d'
+
+        #=== Override base directory for advection‑diffusion 2D ===#
+        if hasattr(options, 'advection_diffusion') and options.advection_diffusion == 1:
+            self.directory_dataset = '/home/jlzhao/uq-vae/datasets/advection_diffusion_2d/'
+            project_name = 'advection_diffusion_2d'
+        else:
+            self.directory_dataset = '../../../../../datasets/simple_1d/'
+            if hasattr(options, 'continuous_linear_sin') and options.continuous_linear_sin == 1:
+                project_name = 'continuous_linear_sin_1d'
+            if hasattr(options, 'continuous_linear_uniform') and options.continuous_linear_uniform == 1:
+                project_name = 'continuous_linear_uniform_1d'
+
         self.directory_dataset += project_name + '/' + data_options + '/'
         if not os.path.exists(self.directory_dataset):
                 os.makedirs(self.directory_dataset)
@@ -36,9 +43,14 @@ class FilePaths:
         if hasattr(options, 'prior_type_identity') and options.prior_type_identity == 1:
             prior_string = self.prior_string('identity',
                     options.prior_mean_identity)
-        if hasattr(options, 'prior_type_laplacian') and options.prior_type_laplacian == 1:
+        elif hasattr(options, 'prior_type_laplacian') and options.prior_type_laplacian == 1:
             prior_string = self.prior_string('laplacian',
                     options.prior_mean_laplacian)
+        elif hasattr(options, 'prior_type_full') and options.prior_type_full == 1:
+            prior_string = self.prior_string('full',
+                    options.prior_mean_full)
+        else:
+            prior_string = 'unknown'
 
         ################
         #   Datasets   #
