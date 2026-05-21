@@ -1,25 +1,60 @@
 import numpy as np
+import dolfin as fe
 
-import pdb #Equivalent of keyboard in MATLAB, just add "pdb.set_trace()"
+def advection_diffusion_2d(parameter, mesh, V, dt, num_time_steps, obs_indices):
+    """
+    Solve the 2D advection‑diffusion equation for a given initial condition.
 
-def discrete_polynomial(parameter, forward_matrix, parameter_dimensions):
-    #=== Output ===#
-    state = np.matmul(forward_matrix, parameter)
+    Parameters
+    ----------
+    parameter : ndarray of shape (num_nodes,)
+        Initial concentration field (c0) at mesh nodes.
+    mesh : fe.Mesh
+        Unit square mesh.
+    V : fe.FunctionSpace
+        Lagrange function space (CG1).
+    dt : float
+        Time step size.
+    num_time_steps : int
+        Number of time steps to integrate.
+    obs_indices : ndarray of ints
+        Indices of observation points (node indices).
 
-    #=== Jacobian ===#
-    Jac_forward = forward_matrix
+    Returns
+    -------
+    state_obs : ndarray of shape (len(obs_indices),)
+        Concentration at observation points at final time.
+    """
+    # Create initial condition function
+    c0 = fe.Function(V)
+    c0.vector()[:] = parameter
 
-    return state, Jac_forward
+    # Define trial and test functions
+    c = fe.TrialFunction(V)
+    v = fe.TestFunction(V)
 
-def discrete_exponential(parameter, mesh, parameter_dimensions):
+    # Previous time step solution
+    c_n = fe.Function(V)
+    c_n.assign(c0)
 
-    #=== Output ===#
-    state = parameter[0]*np.exp(-parameter[1]*mesh.flatten())
+    # Variational form (fully implicit)
+    F = (c * v * fe.dx
+         - c_n * v * fe.dx
+         + dt * fe.dot(fe.Constant((1.0, 0.5)), fe.grad(c)) * v * fe.dx
+         + dt * 0.001 * fe.dot(fe.grad(c), fe.grad(v)) * fe.dx)
 
-    #=== Jacobian ===#
-    Jac_forward = np.zeros((len(mesh), parameter_dimensions))
-    Jac_forward[:,0] = np.exp(-parameter[1]*mesh.flatten())
-    Jac_forward[:,1] = -parameter[0]*mesh.flatten()*\
-            np.exp(-parameter[1]*mesh.flatten())
+    a, L = fe.lhs(F), fe.rhs(F)
 
-    return state, Jac_forward
+    # Dirichlet boundary condition (c = 0 on all boundaries)
+    def boundary(x, on_boundary):
+        return on_boundary
+    bc = fe.DirichletBC(V, fe.Constant(0.0), boundary)
+
+    # Time stepping
+    for n in range(num_time_steps):
+        fe.solve(a == L, c_n, bc)
+
+    # Extract values at observation nodes
+    state_obs = c_n.vector()[obs_indices]
+
+    return state_obs
