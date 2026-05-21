@@ -2,6 +2,7 @@ import numpy as np
 import yaml
 import os
 import sys
+import dolfin as fe
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from filepaths import FilePaths
@@ -77,7 +78,7 @@ def main():
     # 1. 构造先验（RBF 协方差矩阵）
     # 生成网格节点坐标（与 forward_functions 中一致）
     # 使用 UnitSquareMesh(14,29) 的节点坐标
-    import dolfin as fe
+    
     mesh = fe.UnitSquareMesh(14, 29)
     V = fe.FunctionSpace(mesh, 'CG', 1)
     coords = V.tabulate_dof_coordinates().reshape((-1, 2))
