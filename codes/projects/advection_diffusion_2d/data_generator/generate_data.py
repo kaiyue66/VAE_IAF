@@ -122,7 +122,8 @@ def main():
     # 3. 生成参数并求解
     # 存储所有参数和状态
     all_parameters = np.zeros((options.num_data, n_nodes))
-    all_states = np.zeros((options.num_data, options.num_obs_points))
+    all_states_obs = np.zeros((options.num_data, options.num_obs_points))
+    all_states_full = np.zeros((options.num_data, n_nodes))
 
     for i in range(options.num_data):
         # 从先验采样参数
@@ -131,8 +132,9 @@ def main():
         all_parameters[i, :] = parameter
 
         # 求解前向模型（传入固定观测点）
-        state = forward_model(options, parameter, obs_points)
-        all_states[i, :] = state
+        state_obs, state_full = forward_model(options, parameter, obs_points)
+        all_states_obs[i, :] = state_obs
+        all_states_full[i, :] = state_full
 
         # 进度输出
         if (i + 1) % 100 == 0:
@@ -140,7 +142,7 @@ def main():
 
     # 保存所有参数和状态（使用 dataset_io 的函数）
     save_parameter(filepaths, all_parameters)
-    save_state(filepaths, np.arange(options.num_obs_points), all_states, all_states)
+    save_state(filepaths, np.arange(options.num_obs_points), all_states_obs, all_states_full)
 
     # 保存观测点坐标
     np.savetxt(filepaths.obs_points, obs_points, delimiter=',')

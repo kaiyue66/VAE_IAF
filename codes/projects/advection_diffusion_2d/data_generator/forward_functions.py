@@ -9,7 +9,8 @@ def forward_model(options, parameter, obs_points):
         parameter : 长度为 parameter_dimensions 的数组，作为初始条件 c_0
         obs_points : 观测点坐标数组，形状 (num_obs_points, 2)
     返回：
-        state : 在观测时刻提取的观测点浓度值 (num_obs_points,)
+        state_obs : 在观测时刻提取的观测点浓度值 (num_obs_points,)
+        state_full : 在观测时刻所有节点上的浓度值 (parameter_dimensions,)
     """
     # 网格：14x29 保证节点数 450
     mesh = fe.UnitSquareMesh(14, 29)
@@ -60,18 +61,21 @@ def forward_model(options, parameter, obs_points):
         fe.solve(a == L, c_next, bc)
         c_n.assign(c_next)
 
+    # 提取全状态（所有节点上的浓度值）
+    state_full = c_n.vector().get_local().copy()
+
     # 在 t = T 时刻提取观测点
     num_obs = obs_points.shape[0]
-    state = np.zeros(num_obs)
+    state_obs = np.zeros(num_obs)
     for i, pt in enumerate(obs_points):
         # 使用 FEniCS 的 point evaluation
         try:
-            state[i] = c_n(pt)
+            state_obs[i] = c_n(pt)
         except Exception:
             # 如果点不在网格内（边界附近），使用最近节点值
             # 简单处理：找到最近节点
             dist = np.linalg.norm(coords - pt, axis=1)
             idx = np.argmin(dist)
-            state[i] = c_n.vector().get_local()[idx]
+            state_obs[i] = c_n.vector().get_local()[idx]
 
-    return state
+    return state_obs, state_full
