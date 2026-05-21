@@ -4,10 +4,10 @@ import os
 import sys
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from data_generator.filepaths import FilePaths
-from data_generator.forward_functions import forward_model
-from data_generator.dataset_io import save_prior, save_parameter, save_state
-from data_generator.prior_io import compute_prior_mean, compute_prior_cov, compute_prior_chol
+from filepaths import FilePaths
+from forward_functions import forward_model
+from dataset_io import save_parameter, save_state
+from prior_io import save_prior, load_prior
 
 class Options:
     """配置类，从 yaml 文件读取参数"""
@@ -63,6 +63,10 @@ class Options:
         self.num_epochs = hyp.get('num_epochs', 1000)
         self.batch_size = hyp.get('batch_size', 5)
 
+        # 生成训练/测试标志
+        self.generate_train_data = False
+        self.generate_test_data = True
+
 def main():
     options = Options()
     filepaths = FilePaths(options)
@@ -102,34 +106,45 @@ def main():
         cov_matrix += 1e-10 * np.eye(n_nodes)
         L = np.linalg.cholesky(cov_matrix)
 
-    # 保存先验
-    save_prior(filepaths, mean_vector, cov_matrix, L)
+    # 计算逆矩阵
+    cov_inv = np.linalg.inv(cov_matrix)
+    L_inv = np.linalg.inv(L)
 
-    # 2. 生成参数并求解
+    # 保存先验（使用 prior_io 的 save_prior 函数）
+    save_prior(filepaths, mean_vector, cov_matrix, cov_inv, L, L_inv)
+
+    # 2. 生成固定观测点（所有样本使用相同观测点）
+    np.random.seed(options.random_seed)
+    # 在 [0,1]^2 内随机生成观测点
+    obs_points = np.random.rand(options.num_obs_points, 2)
+
+    # 3. 生成参数并求解
+    # 存储所有参数和状态
+    all_parameters = np.zeros((options.num_data, n_nodes))
+    all_states = np.zeros((options.num_data, options.num_obs_points))
+
     for i in range(options.num_data):
         # 从先验采样参数
         z = np.random.randn(n_nodes)
         parameter = mean_vector + L @ z
+        all_parameters[i, :] = parameter
 
-        # 保存参数
-        save_parameter(filepaths, parameter, i)
-
-        # 求解前向模型
-        state, obs_points = forward_model(options, parameter)
-
-        # 保存状态
-        save_state(filepaths, state, i)
-
-        # 可选：保存观测点坐标（仅第一次）
-        if i == 0:
-            # 保存观测点坐标到文件
-            obs_path = os.path.join(filepaths.directory_observations,
-                                    filepaths.filename_obs_points)
-            np.savetxt(obs_path, obs_points, delimiter=',')
+        # 求解前向模型（传入固定观测点）
+        state = forward_model(options, parameter, obs_points)
+        all_states[i, :] = state
 
         # 进度输出
         if (i + 1) % 100 == 0:
             print(f"Generated {i+1}/{options.num_data} samples")
+
+    # 保存所有参数和状态（使用 dataset_io 的函数）
+    save_parameter(filepaths, all_parameters)
+    save_state(filepaths, np.arange(options.num_obs_points), all_states, all_states)
+
+    # 保存观测点坐标
+    obs_path = os.path.join(filepaths.directory_observations,
+                            filepaths.filename_obs_points)
+    np.savetxt(obs_path, obs_points, delimiter=',')
 
     print("Data generation complete.")
 

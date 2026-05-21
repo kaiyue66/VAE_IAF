@@ -1,15 +1,15 @@
 import numpy as np
 import dolfin as fe
 
-def forward_model(options, parameter):
+def forward_model(options, parameter, obs_points):
     """
     2D 对流扩散方程求解器。
     输入：
-        options : 配置对象，需包含 num_obs_points, time_dt, time_obs 等
+        options : 配置对象，需包含 time_dt, time_obs 等
         parameter : 长度为 parameter_dimensions 的数组，作为初始条件 c_0
+        obs_points : 观测点坐标数组，形状 (num_obs_points, 2)
     返回：
         state : 在观测时刻提取的观测点浓度值 (num_obs_points,)
-        obs_points : 观测点坐标 (num_obs_points, 2)
     """
     # 网格：14x29 保证节点数 450
     mesh = fe.UnitSquareMesh(14, 29)
@@ -61,12 +61,7 @@ def forward_model(options, parameter):
         c_n.assign(c_next)
 
     # 在 t = T 时刻提取观测点
-    num_obs = options.num_obs_points  # 10
-    # 在网格内随机选择观测点（固定种子以保证可重复性）
-    np.random.seed(options.random_seed if hasattr(options, 'random_seed') else 42)
-    # 生成 num_obs 个随机点
-    obs_points = np.random.rand(num_obs, 2)  # 在 [0,1]^2 内
-    # 评估 c_n 在这些点上的值
+    num_obs = obs_points.shape[0]
     state = np.zeros(num_obs)
     for i, pt in enumerate(obs_points):
         # 使用 FEniCS 的 point evaluation
@@ -79,4 +74,4 @@ def forward_model(options, parameter):
             idx = np.argmin(dist)
             state[i] = c_n.vector().get_local()[idx]
 
-    return state, obs_points
+    return state
