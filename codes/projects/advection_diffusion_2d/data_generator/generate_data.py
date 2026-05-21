@@ -1,155 +1,137 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-'''Generates training and testing data for 2D advection‑diffusion equation.
-
-The parameter-of-interest is the initial concentration field (c0) defined on
-a 2D unit‑square mesh.  The forward model solves the advection‑diffusion PDE
-for two time steps (dt = 0.1) and returns the concentration at a set of
-observation points at the final time t = 0.2.
-
-Outputs are stored in the directories designated by the FilePaths class.
-
-Author: Hwan Goh, Oden Institute, Austin, Texas 2020
-'''
+import numpy as np
+import yaml
 import os
 import sys
-src_path = '/home/jlzhao/uq-vae/codes/src'
-if src_path not in sys.path:
-    sys.path.insert(0, src_path)
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-script_dir = '/home/jlzhao/uq-vae/codes/projects/advection_diffusion_2d'
-if script_dir not in sys.path:
-    sys.path.insert(0, script_dir)
+from data_generator.filepaths import FilePaths
+from data_generator.forward_functions import forward_model
+from data_generator.dataset_io import save_prior, save_parameter, save_state
+from data_generator.prior_io import compute_prior_mean, compute_prior_cov, compute_prior_chol
 
-import numpy as np
-import dolfin as fe
-
-# Import src code
-from utils_io.value_to_string import value_to_string
-
-# Import data generator codes
-from filepaths import FilePaths
-from prior_io import save_prior, load_prior
-from forward_functions import advection_diffusion_2d
-from dataset_io import save_parameter, save_state, load_parameter
-
-import pdb #Equivalent of keyboard in MATLAB, just add "pdb.set_trace()"
-
-###############################################################################
-#                                   Options                                   #
-###############################################################################
 class Options:
-    #=== IO Options ===%
-    construct_prior = True
-    draw_and_save_parameters = True
+    """配置类，从 yaml 文件读取参数"""
+    def __init__(self):
+        # 读取 options_vae.yaml
+        config_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                  'config_files')
+        options_path = os.path.join(config_dir, 'options_vae.yaml')
+        hyper_path = os.path.join(config_dir, 'hyperparameters_vae.yaml')
 
-    #=== Data Type ===#
-    advection_diffusion = 1
+        with open(options_path, 'r') as f:
+            opt = yaml.safe_load(f)
+        with open(hyper_path, 'r') as f:
+            hyp = yaml.safe_load(f)
 
-    #=== Select Train or Test Set ===#
-    generate_train_data = False
-    generate_test_data = True
+        # 设置 2D 对流扩散标志
+        self.advection_diffusion = 1
 
-    #=== Data Properties ===#
-    num_data = 5000
-    mesh_dimensions = 450
-    parameter_dimensions = 450
-    num_obs_points = 10
+        # 数据量
+        self.num_data = opt.get('num_data_train_load', 5000)
+        self.num_data_test = opt.get('num_data_test_load', 200)
+        self.num_data_test_final = opt.get('num_data_test', 200)
 
-    #=== Full Prior (RBF) ===#
-    prior_type_full = True
-    prior_mean_full = 2.0
-    prior_variance = 2.0
-    prior_corr = 0.3
+        # 参数维度
+        self.parameter_dimensions = opt.get('parameter_dimensions', 450)
+        self.mesh_dimensions = self.parameter_dimensions  # 节点数
 
-    #=== Plotting ===#
-    plot_parameters = False
-    plot_states = False
+        # 观测点数量
+        self.num_obs_points = opt.get('num_obs_points', 10)
 
-    #=== Random Seed ===#
-    random_seed = 4
+        # 先验设置（使用 autocorrelation prior）
+        self.prior_type_full = True
+        self.prior_mean_full = opt.get('prior_mean_ac_train', 2.0)
+        self.prior_variance = opt.get('prior_variance_ac_train', 2.0)
+        self.prior_corr = opt.get('prior_corr_ac_train', 0.3)
 
-###############################################################################
-#                                  Driver                                     #
-###############################################################################
-if __name__ == "__main__":
-    ##################
-    #   Setting Up   #
-    ##################
-    #=== Run Options ===#
+        # 是否构造先验并保存
+        self.construct_prior = True
+        self.draw_and_save_parameters = True
+
+        # 时间参数
+        self.time_dt = opt.get('time_dt', 0.1)
+        self.time_obs = opt.get('time_obs', 0.2)
+
+        # 随机种子
+        self.random_seed = opt.get('random_seed', 4)
+
+        # 其他必要参数（用于 FilePaths）
+        self.directory_dataset = '/home/jlzhao/uq-vae/datasets/advection_diffusion_2d/'
+        self.project_name = 'advection_diffusion_2d'
+
+        # 训练超参数（部分可能用到）
+        self.num_epochs = hyp.get('num_epochs', 1000)
+        self.batch_size = hyp.get('batch_size', 5)
+
+def main():
     options = Options()
-
-    #=== File Paths ===#
     filepaths = FilePaths(options)
 
-    ###############################
-    #   Generate and Save Prior   #
-    ###############################
-    #=== Mesh (UnitSquareMesh(14,29) → 15×30 = 450 nodes) ===#
+    # 设置随机种子
+    np.random.seed(options.random_seed)
+
+    # 1. 构造先验（RBF 协方差矩阵）
+    # 生成网格节点坐标（与 forward_functions 中一致）
+    # 使用 UnitSquareMesh(14,29) 的节点坐标
+    import dolfin as fe
     mesh = fe.UnitSquareMesh(14, 29)
     V = fe.FunctionSpace(mesh, 'CG', 1)
-    coords = V.tabulate_dof_coordinates()
-    # coords shape (450,2)
+    coords = V.tabulate_dof_coordinates().reshape((-1, 2))
+    n_nodes = coords.shape[0]
+    assert n_nodes == options.parameter_dimensions, \
+        f"Mesh nodes {n_nodes} != parameter_dimensions {options.parameter_dimensions}"
 
-    #=== Construct and Save Prior (RBF covariance) ===#
-    if options.construct_prior == True and options.generate_test_data == False:
-        # Prior mean
-        prior_mean = options.prior_mean_full * np.ones(options.parameter_dimensions)
+    # 计算距离矩阵
+    dist_matrix = np.linalg.norm(coords[:, None, :] - coords[None, :, :], axis=-1)
 
-        # Distance matrix
-        dist_matrix = np.linalg.norm(coords[:, None, :] - coords[None, :, :], axis=-1)
+    # 使用指数平方协方差（RBF）
+    variance = options.prior_variance
+    corr = options.prior_corr
+    # 长度尺度 l = corr（这里 corr 作为长度尺度）
+    l = corr
+    cov_matrix = variance * np.exp(-dist_matrix**2 / (2 * l**2))
 
-        # RBF covariance
-        prior_covariance = options.prior_variance * np.exp(-dist_matrix / options.prior_corr)
+    # 均值向量
+    mean_vector = np.full(n_nodes, options.prior_mean_full)
 
-        # Add small nugget for numerical stability
-        prior_covariance += np.finfo(np.float64).eps * np.eye(options.parameter_dimensions)
+    # 计算 Cholesky 分解
+    try:
+        L = np.linalg.cholesky(cov_matrix)
+    except np.linalg.LinAlgError:
+        # 添加微小正则化
+        cov_matrix += 1e-10 * np.eye(n_nodes)
+        L = np.linalg.cholesky(cov_matrix)
 
-        prior_covariance_inverse = np.linalg.inv(prior_covariance)
-        prior_covariance_cholesky = np.linalg.cholesky(prior_covariance)
-        prior_covariance_cholesky_inverse = np.linalg.inv(prior_covariance_cholesky)
+    # 保存先验
+    save_prior(filepaths, mean_vector, cov_matrix, L)
 
-        save_prior(filepaths, prior_mean,
-                   prior_covariance, prior_covariance_inverse,
-                   prior_covariance_cholesky, prior_covariance_cholesky_inverse)
+    # 2. 生成参数并求解
+    for i in range(options.num_data):
+        # 从先验采样参数
+        z = np.random.randn(n_nodes)
+        parameter = mean_vector + L @ z
 
-    ##############################
-    #   Generate and Save Data   #
-    ##############################
-    #=== Draw From Prior ===#
-    if options.draw_and_save_parameters == 1:
-        parameter = np.zeros((options.num_data, options.parameter_dimensions))
-        prior_mean, _, _, prior_covariance_cholesky, _ = load_prior(filepaths,
-                                                                    options.parameter_dimensions)
-        for m in range(0, options.num_data):
-            epsilon = np.random.normal(0, 1, options.parameter_dimensions)
-            parameter[m, :] = np.matmul(prior_covariance_cholesky, epsilon) + prior_mean.T
-        if not os.path.exists(filepaths.directory_dataset):
-            os.makedirs(filepaths.directory_dataset)
-        import pandas as pd
-        df_parameter = pd.DataFrame({'parameter': parameter.flatten()})
-        df_parameter.to_csv(filepaths.parameter + '.csv', index=False)
+        # 保存参数
+        save_parameter(filepaths, parameter, i)
 
-    #=== Load Parameters ===#
-    parameter = load_parameter(filepaths, options.parameter_dimensions, options.num_data)
+        # 求解前向模型
+        state, obs_points = forward_model(options, parameter)
 
-    #=== Generate State (solve PDE) ===#
-    state = np.zeros((options.num_data, options.mesh_dimensions))
-    dt = 0.1
-    num_time_steps = 2  # evolve to t = 0.2
+        # 保存状态
+        save_state(filepaths, state, i)
 
-    # Observation indices (same for all samples)
-    np.random.seed(options.random_seed)
-    obs_indices = np.sort(
-        np.random.choice(
-            range(0, options.mesh_dimensions), options.num_obs_points, replace=False))
+        # 可选：保存观测点坐标（仅第一次）
+        if i == 0:
+            # 保存观测点坐标到文件
+            obs_path = os.path.join(filepaths.directory_observations,
+                                    filepaths.filename_obs_points)
+            np.savetxt(obs_path, obs_points, delimiter=',')
 
-    for m in range(0, options.num_data):
-        state_obs = advection_diffusion_2d(parameter[m, :], mesh, V,
-                                           dt, num_time_steps, obs_indices)
-        state[m, obs_indices] = state_obs
+        # 进度输出
+        if (i + 1) % 100 == 0:
+            print(f"Generated {i+1}/{options.num_data} samples")
 
-    #=== Save Dataset ====#
-    save_parameter(filepaths, parameter)
-    save_state(filepaths, obs_indices, state, state)
-    print('Data Generated and Saved')
+    print("Data generation complete.")
+
+if __name__ == '__main__':
+    main()

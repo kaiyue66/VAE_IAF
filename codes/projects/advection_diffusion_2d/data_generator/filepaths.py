@@ -1,108 +1,38 @@
-'''Constructs project specific filepaths for saving generated objects
-
-Author: Hwan Goh, Oden Institute, Austin, Texas 2020
-'''
 import os
+import sys
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from utils_io.value_to_string import value_to_string
-
-###############################################################################
-#                              Project File Paths                             #
-###############################################################################
 class FilePaths:
     def __init__(self, options):
-
-        ################
-        #   Case Name  #
-        ################
-        #=== Defining Filenames ===#
-        data_options = 'm%d_n%d'%(options.mesh_dimensions, options.parameter_dimensions)
-        #=== Advection‑Diffusion 2D ===#
+        # 如果 options 中有 advection_diffusion 标志，则使用独立路径
         if hasattr(options, 'advection_diffusion') and options.advection_diffusion == 1:
             self.directory_dataset = '/home/jlzhao/uq-vae/datasets/advection_diffusion_2d/'
-            project_name = 'advection_diffusion_2d'
+            self.project_name = 'advection_diffusion_2d'
         else:
-            self.directory_dataset = '/home/jlzhao/uq-vae/datasets/simple_1d/'
-            if hasattr(options, 'discrete_polynomial') and options.discrete_polynomial == 1:
-                project_name = 'discrete_polynomial_1d'
-            if hasattr(options, 'discrete_exponential') and options.discrete_exponential == 1:
-                project_name = 'discrete_exponential_1d'
-        self.directory_dataset += project_name + '/' + data_options + '/'
-        if not os.path.exists(self.directory_dataset):
-                os.makedirs(self.directory_dataset)
+            self.directory_dataset = options.directory_dataset
+            self.project_name = options.project_name
 
-        #=== Train of Test ===#
-        if options.generate_train_data == 1:
-            train_or_test = 'train_'
-        if options.generate_test_data == 1:
-            train_or_test = 'test_'
+        # 确保目录存在
+        os.makedirs(self.directory_dataset, exist_ok=True)
 
-        #=== Prior Properties ===#
-        if hasattr(options, 'prior_type_identity') and options.prior_type_identity == 1:
-            prior_string = self.prior_string('identity',
-                    options.prior_mean_identity)
-        if hasattr(options, 'prior_type_diag') and options.prior_type_diag == 1:
-            prior_string = self.prior_string_diag('diag',
-                    options.prior_mean_diag)
-        if hasattr(options, 'prior_type_full') and options.prior_type_full == 1:
-            prior_string = self.prior_string_full('full',
-                    options.prior_mean_full)
-        if hasattr(options, 'prior_type_laplacian') and options.prior_type_laplacian == 1:
-            prior_string = self.prior_string('laplacian',
-                    options.prior_mean_laplacian)
+        # 定义子目录
+        self.directory_parameters = os.path.join(self.directory_dataset, 'parameters')
+        self.directory_states = os.path.join(self.directory_dataset, 'states')
+        self.directory_prior = os.path.join(self.directory_dataset, 'prior')
+        self.directory_observations = os.path.join(self.directory_dataset, 'observations')
 
-        ################
-        #   Datasets   #
-        ################
-        #=== Forward Operator ===#
-        self.forward_matrix = self.directory_dataset +\
-                project_name + '_forward_matrix_' +\
-                data_options
+        # 创建子目录
+        for d in [self.directory_parameters, self.directory_states,
+                  self.directory_prior, self.directory_observations]:
+            os.makedirs(d, exist_ok=True)
 
-        #=== Parameters ===#
-        self.parameter = self.directory_dataset +\
-                project_name + '_parameter_' + train_or_test +\
-                'd%d_' %(options.num_data) + data_options + '_' + prior_string
-
-        #=== State ===#
-        self.obs_indices = self.directory_dataset +\
-                project_name + '_obs_indices_' +\
-                'o%d_'%(options.num_obs_points) + data_options
-        self.state_full = self.directory_dataset +\
-                project_name + '_state_full_' + train_or_test +\
-                'd%d_' %(options.num_data) +\
-                data_options + '_' + prior_string
-        self.state_obs = self.directory_dataset +\
-                project_name + '_state_obs_' + train_or_test +\
-                'o%d_d%d_'%(options.num_obs_points, options.num_data) +\
-                data_options + '_' + prior_string
-
-        #=== Prior ===#
-        self.prior_mean = self.directory_dataset +\
-                'prior_mean_' + data_options + '_' + prior_string
-        self.prior_covariance = self.directory_dataset +\
-                'prior_covariance_' + data_options + '_' + prior_string
-        self.prior_covariance_inverse = self.directory_dataset +\
-                'prior_covariance_inverse_' + data_options + '_' + prior_string
-        self.prior_covariance_cholesky = self.directory_dataset +\
-                'prior_covariance_cholesky_' + data_options + '_' + prior_string
-        self.prior_covariance_cholesky_inverse = self.directory_dataset +\
-                'prior_covariance_cholesky_inverse_' + data_options + '_' + prior_string
-
-        #=== Figures ==#
-        self.directory_figures = 'Figures/'
-        if not os.path.exists(self.directory_figures):
-            os.makedirs(self.directory_figures)
-
-###############################################################################
-#                               Prior Strings                                 #
-###############################################################################
-    def prior_string_diag(self, prior_type, mean):
-        mean_string = value_to_string(mean)
-
-        return '%s_%s'%(prior_type, mean_string)
-
-    def prior_string_full(self, prior_type, mean):
-        mean_string = value_to_string(mean)
-
-        return '%s_%s'%(prior_type, mean_string)
+        # 文件名模板（与原作者一致）
+        self.filename_prior_mean = 'prior_mean.csv'
+        self.filename_prior_cov = 'prior_cov.csv'
+        self.filename_prior_chol = 'prior_chol.csv'
+        self.filename_parameter = 'parameter_{:05d}.csv'
+        self.filename_state = 'state_{:05d}.csv'
+        self.filename_observation = 'observation_{:05d}.csv'
+        self.filename_obs_points = 'obs_points.csv'
+        self.filename_obs_values = 'obs_values.csv'
+        self.filename_obs_noise = 'obs_noise.csv'
