@@ -22,6 +22,8 @@ Inputs:
 
 Author: Hwan Goh, Oden Institute, Austin, Texas 2020
 '''
+import os
+
 from utils_io.value_to_string import value_to_string
 
 import pdb #Equivalent of keyboard in MATLAB, just add "pdb.set_trace()"
@@ -38,8 +40,11 @@ class FilePathsProject:
         #=== Key Strings ===#
         project_name = 'poisson_2D_'
         data_options = 'n%d' %(options.parameter_dimensions)
-        directory_dataset = '../../../../../datasets/fenics/poisson_2d/' +\
-                'n%d/'%(options.parameter_dimensions)
+        dataset_kind = self.dataset_kind(options)
+        directory_dataset = os.path.join(
+                '/home/jlzhao/uq-vae/datasets/poisson_2d',
+                dataset_kind) + '/'
+        os.makedirs(directory_dataset, exist_ok=True)
 
         #=== Data Type ===#
         if options.obs_type == 'full':
@@ -176,15 +181,28 @@ class FilePathsProject:
         self.load_vector = directory_dataset +\
                 'load_vector_' + data_options
 
+        #=== Common aliases used by data generation checks ===#
+        self.directory_dataset = directory_dataset
+        self.parameter_train = self.poi_train
+        self.parameter_test = self.poi_test
+        self.state_obs_train = self.qoi_train
+        self.state_obs_test = self.qoi_test
+
         #=== Mesh ===# For plotting FEM function
         mesh_name = 'mesh_square_2D_n%d' %(options.parameter_dimensions)
-        mesh_directory = '../../../../../Datasets/Mesh/' + mesh_name + '/'
+        mesh_directory = os.path.join(
+                '/home/jlzhao/uq-vae/datasets/Mesh', mesh_name) + '/'
         self.mesh_nodes = mesh_directory + mesh_name + '_nodes.csv'
         self.mesh_elements = mesh_directory + mesh_name + '_elements.csv'
 
 ###############################################################################
 #                               Prior Strings                                 #
 ###############################################################################
+    def dataset_kind(self, options):
+        if getattr(options, 'posterior_iaf', False) or hasattr(options, 'iaf_lstm_update'):
+            return 'vaeiaf'
+        return 'vae'
+
     def prior_string_blp(self, prior_type, mean, gamma, delta):
         mean_string = value_to_string(mean)
         gamma_string = value_to_string(gamma)

@@ -3,7 +3,8 @@
 Author: Hwan Goh, Oden Institute, Austin, Texas 2020
 '''
 import os
-
+import sys
+sys.path.insert(0, '/home/jlzhao/uq-vae/codes/src')
 from utils_io.value_to_string import value_to_string
 
 ###############################################################################
@@ -17,7 +18,7 @@ class FilePaths:
         ################
         #=== Defining Filenames ===#
         data_options = 'm%d_n%d'%(options.mesh_dimensions, options.parameter_dimensions)
-        self.directory_dataset = '../../../../../datasets/simple_1d/'
+        self.directory_dataset = '/home/jlzhao/uq-vae/datasets/simple_1d/'
         if hasattr(options, 'discrete_polynomial') and options.discrete_polynomial == 1:
             project_name = 'discrete_polynomial_1d'
         if hasattr(options, 'discrete_exponential') and options.discrete_exponential == 1:

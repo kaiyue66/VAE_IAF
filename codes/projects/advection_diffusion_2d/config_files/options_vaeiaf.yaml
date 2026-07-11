@@ -5,9 +5,9 @@ resnet : False
 iaf_lstm_update : False
 
 #=== Load Dataset Size ===#
-num_data_train_load : 10000
-num_data_test_load : 200
-num_data_test : 200
+num_data_train_load : 5
+num_data_test_load : 2
+num_data_test : 2
 
 #=== Data Properties ===#
 parameter_dimensions : 450
@@ -19,39 +19,40 @@ add_noise : False
 noise_level : 0.05
 
 #=== BiLaplacian Prior Properties ===#
-prior_type_blp_reg : True
-prior_mean_blp_reg : 0.25
-prior_gamma_blp_reg : 1
-prior_delta_blp_reg : 8
+prior_type_blp_reg : False
+prior_mean_blp_reg : 2
+prior_gamma_blp_reg : 0.1
+prior_delta_blp_reg : 0.5
 
-prior_type_blp_train : True
-prior_mean_blp_train : 0.25
-prior_gamma_blp_train : 1
-prior_delta_blp_train : 8
+prior_type_blp_train : False
+prior_mean_blp_train : 2
+prior_gamma_blp_train : 0.1
+prior_delta_blp_train : 0.5
 
-prior_type_blp_test : True
-prior_mean_blp_test : 0.25
-prior_gamma_blp_test : 1
-prior_delta_blp_test : 8
+prior_type_blp_test : False
+prior_mean_blp_test : 2
+prior_gamma_blp_test : 0.1
+prior_delta_blp_test : 0.5
 
 #=== Autocorrelation Prior Properties ===#
-prior_type_ac_reg : False
-prior_mean_ac_reg : 0
+prior_type_ac_reg : True
+prior_mean_ac_reg : 2
 prior_variance_ac_reg : 2.0
-prior_corr_ac_reg : 0.2
+prior_corr_ac_reg : 0.3
 
-prior_type_ac_train : False
-prior_mean_ac_train : 0
+prior_type_ac_train : True
+prior_mean_ac_train : 2
 prior_variance_ac_train : 2.0
-prior_corr_ac_train : 0.2
+prior_corr_ac_train : 0.3
 
-prior_type_ac_test : False
-prior_mean_ac_test : 0
+prior_type_ac_test : True
+prior_mean_ac_test : 2
 prior_variance_ac_test : 2.0
-prior_corr_ac_test : 0.2
+prior_corr_ac_test : 0.3
 
 #=== PDE Properties ===#
 kappa : 0.001
+velocity : [1.0, 0.5]
 
 #=== Time Properties ===#
 time_stepping_erk4 : False
@@ -62,6 +63,7 @@ time_final : 4
 time_1 : 1
 time_dt : 0.1
 time_obs : 0.2
+num_time_steps : 41
 
 #=== Random Seed ===#
 random_seed : 4

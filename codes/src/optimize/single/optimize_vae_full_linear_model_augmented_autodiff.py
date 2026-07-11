@@ -121,11 +121,13 @@ def optimize(hyperp, options, filepaths,
     @tf.function
     def train_step(batch_input_train, batch_latent_train):
         with tf.GradientTape() as tape:
+            # 使用编码器网络计算后验分布参数
             batch_post_mean_train, batch_log_post_std_train, batch_post_cov_chol_train\
                     = nn.encoder(batch_input_train)
+             # 使用前向模型从后验均值预测输入
             batch_input_pred_forward_model_train =\
                     solve_forward_model(batch_post_mean_train)
-
+# 计算VAE损失：包含似然项和重建误差
             batch_loss_train_vae =\
                     loss_trace_likelihood(batch_post_cov_chol_train,
                             identity_otimes_likelihood_matrix,
@@ -134,13 +136,14 @@ def optimize(hyperp, options, filepaths,
                             batch_input_train, batch_input_pred_forward_model_train,
                             noise_regularization_matrix,
                             1)
+            # 计算KL散度损失：衡量后验分布与先验分布的差异
             batch_loss_train_kld =\
                     loss_kld_full(
                             batch_post_mean_train, batch_log_post_std_train,
                             batch_post_cov_chol_train,
                             prior_mean, prior_cov_inv, identity_otimes_prior_cov_inv,
                             1)
-
+ # 计算后验损失：确保后验分布能够匹配真实的潜在变量
             batch_loss_train_posterior =\
                     (1-hyperp.penalty_js)/hyperp.penalty_js *\
                     2*tf.reduce_sum(batch_log_post_std_train,axis=1) +\
@@ -148,11 +151,11 @@ def optimize(hyperp, options, filepaths,
                             batch_latent_train, batch_post_mean_train,
                             batch_post_cov_chol_train,
                             (1-hyperp.penalty_js)/hyperp.penalty_js)
-
+ # 总损失：VAE损失 + KL散度损失 + 后验损失
             batch_loss_train = -(-batch_loss_train_vae\
                                  -batch_loss_train_kld\
                                  -batch_loss_train_posterior)
-            batch_loss_train_mean = tf.reduce_mean(batch_loss_train, axis=0)
+            batch_loss_train_mean = tf.reduce_mean(batch_loss_train, axis=0)#把batch_size维度的loss取平均，得到一个标量
 
         gradients = tape.gradient(batch_loss_train_mean, nn.trainable_variables)
         optimizer.apply_gradients(zip(gradients, nn.trainable_variables))
@@ -293,7 +296,7 @@ def optimize(hyperp, options, filepaths,
         metrics.reset_metrics()
 
         #=== Saving Current Model and  Metrics ===#
-        if epoch %100 ==0:
+        if epoch %100 ==0:#每100轮保存一次
             nn.save_weights(filepaths.trained_nn)
             metrics.save_metrics(filepaths)
             dump_attrdict_as_yaml(hyperp, filepaths.directory_trained_nn, 'hyperp')

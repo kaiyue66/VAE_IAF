@@ -2,7 +2,7 @@
 resnet : False
 
 #=== Load Dataset Size ===#
-num_data_train_load : 5000
+num_data_train_load : 1000
 num_data_test_load : 200
 num_data_test : 200
 
@@ -16,7 +16,7 @@ add_noise : False
 noise_level : 0.05
 
 #=== BiLaplacian Prior Properties ===#
-prior_type_blp_reg : True
+prior_type_blp_reg : False
 prior_mean_blp_reg : 2
 prior_gamma_blp_reg : 0.1
 prior_delta_blp_reg : 0.5
@@ -32,7 +32,7 @@ prior_gamma_blp_test : 0.1
 prior_delta_blp_test : 0.5
 
 #=== Autocorrelation Prior Properties ===#
-prior_type_ac_reg : False
+prior_type_ac_reg : True
 prior_mean_ac_reg : 2
 prior_variance_ac_reg : 2.0
 prior_corr_ac_reg : 0.3
@@ -48,9 +48,10 @@ prior_variance_ac_test : 2.0
 prior_corr_ac_test : 0.3
 
 #=== PDE Properties ===#
-flow_navier_stokes : True
+flow_navier_stokes : False
 flow_darcy : False
 kappa : 0.001
+velocity : [1.0, 0.5]
 
 #=== Time Properties ===#
 time_stepping_erk4 : False

@@ -24,6 +24,7 @@ Author: Hwan Goh, Oden Institute, Austin, Texas 2020
 import tensorflow as tf
 from tensorflow.keras.layers import Dense, Conv2D, Flatten
 from tensorflow.keras.initializers import RandomNormal
+import numpy as np
 import pdb #Equivalent of keyboard in MATLAB, just add "pdb.set_trace()"
 
 ###############################################################################
@@ -57,93 +58,100 @@ class VAE(tf.keras.Model):
                                hyperp.num_hidden_layers_encoder + 1,
                                self.architecture, self.activations,
                                kernel_initializer, bias_initializer)
-        if self.options.model_aware == 1:
+                               
+        if getattr(self.options, 'model_aware', False) in [1, True]:
             self.decoder = Decoder(options,
                                    hyperp.num_hidden_layers_encoder + 1,
                                    self.architecture, self.activations,
                                    kernel_initializer, bias_initializer,
                                    len(self.architecture) - 1)
 
-    #=== Variational Autoencoder Propagation ===#
     def reparameterize(self, mean, log_var):
-        eps = tf.random.normal(shape=mean.shape)
-        return self.positivity_constraint(mean + eps*tf.exp(log_var*0.5))
+        eps = tf.random.normal(shape=tf.shape(mean))
+        return self.positivity_constraint(mean + eps * tf.exp(log_var * 0.5))
 
     def call(self, X):
         post_mean, log_post_var = self.encoder(X)
-        if self.options.model_augmented == True:
+        if getattr(self.options, 'model_augmented', False) == True:
             return post_mean, log_post_var
-        if self.options.model_aware == True:
+        if getattr(self.options, 'model_aware', False) == True:
             z = self.reparameterize(post_mean, log_post_var)
             likelihood_mean = self.decoder(z)
             return likelihood_mean
 
+    # =========================================================================
+    # 🌟 新增接口：面向预测绘图脚本的鲁棒加载与脱钩推理
+    # =========================================================================
+    def load_weights_robust(self, filepath):
+        """兼容 TensorFlow 各种检查点格式的安全加载接口"""
+        self.load_weights(filepath).expect_partial()
+
+    def predict_numpy(self, x_numpy):
+        """吃进 NumPy 观测向量，在纯 TensorFlow 内部完成前向推理，吐出干净的 NumPy 预测解"""
+        x_tensor = tf.convert_to_tensor(x_numpy, dtype=tf.float32)
+        post_mean, log_post_var = self.encoder(x_tensor)
+        return post_mean.numpy(), log_post_var.numpy()
+
+
 ###############################################################################
-#                                  Encoder                                    #
+#                                   Encoder                                   #
 ###############################################################################
 class Encoder(tf.keras.layers.Layer):
-    def __init__(self, options,
-                 truncation_layer,
-                 architecture,
-                 activations,
-                 kernel_initializer, bias_initializer):
+    def __init__(self, options, truncation_layer, architecture, activations, kernel_initializer, bias_initializer):
         super(Encoder, self).__init__()
-
         self.options = options
         self.truncation_layer = truncation_layer
-        self.hidden_layers_encoder = [] # This will be a list of layers
+        self.hidden_layers_encoder = [] 
 
         for l in range(1, truncation_layer+1):
+            k_init = kernel_initializer if kernel_initializer is not None else 'glorot_uniform'
+            b_init = bias_initializer if bias_initializer is not None else 'zeros'
+            
             hidden_layer_encoder = tf.keras.layers.Dense(units = architecture[l],
                                                          activation = activations[l],
                                                          use_bias = True,
-                                                         kernel_initializer = kernel_initializer,
-                                                         bias_initializer = bias_initializer,
+                                                         kernel_initializer = k_init,
+                                                         bias_initializer = b_init,
                                                          name = "W" + str(l))
             self.hidden_layers_encoder.append(hidden_layer_encoder)
 
     def call(self, X):
-        for hidden_layer in enumerate(self.hidden_layers_encoder):
-            if self.options.resnet == True\
-                    and 0 < hidden_layer[0] < self.truncation_layer-1:
-                X += hidden_layer[1](X)
+        for idx, hidden_layer in enumerate(self.hidden_layers_encoder):
+            if getattr(self.options, 'resnet', False) == True and 0 < idx < self.truncation_layer-1:
+                X += hidden_layer(X)
             else:
-                X = hidden_layer[1](X)
+                X = hidden_layer(X)
         post_mean, log_post_var = tf.split(X, num_or_size_splits=2, axis=1)
         return post_mean, log_post_var
 
+
 ###############################################################################
-#                                  Decoder                                    #
+#                                   Decoder                                   #
 ###############################################################################
 class Decoder(tf.keras.layers.Layer):
-    def __init__(self, options,
-                 truncation_layer,
-                 architecture,
-                 activations,
-                 kernel_initializer, bias_initializer,
-                 last_layer_index):
+    def __init__(self, options, truncation_layer, architecture, activations, kernel_initializer, bias_initializer, last_layer_index):
         super(Decoder, self).__init__()
-
         self.options = options
         self.truncation_layer = truncation_layer
         self.last_layer_index = last_layer_index
-        self.hidden_layers_decoder = [] # This will be a list of layers
+        self.hidden_layers_decoder = [] 
 
         for l in range(truncation_layer+1, last_layer_index+1):
+            k_init = kernel_initializer if kernel_initializer is not None else 'glorot_uniform'
+            b_init = bias_initializer if bias_initializer is not None else 'zeros'
+            
             hidden_layer_decoder = tf.keras.layers.Dense(units = architecture[l],
                                                          activation = activations[l],
                                                          use_bias = True,
-                                                         kernel_initializer = kernel_initializer,
-                                                         bias_initializer = bias_initializer,
+                                                         kernel_initializer = k_init,
+                                                         bias_initializer = b_init,
                                                          name = "W" + str(l))
             self.hidden_layers_decoder.append(hidden_layer_decoder)
 
     def call(self, X):
-        for hidden_layer in enumerate(self.hidden_layers_decoder):
-            if self.options.resnet == True\
-                    and self.truncation_layer < hidden_layer[0]+self.truncation_layer\
-                            < self.last_layer_index-1:
-                X += hidden_layer[1](X)
+        for idx, hidden_layer in enumerate(self.hidden_layers_decoder):
+            if getattr(self.options, 'resnet', False) == True and self.truncation_layer < idx + self.truncation_layer < self.last_layer_index-1:
+                X += hidden_layer(X)
             else:
-                X = hidden_layer[1](X)
+                X = hidden_layer(X)
         return X

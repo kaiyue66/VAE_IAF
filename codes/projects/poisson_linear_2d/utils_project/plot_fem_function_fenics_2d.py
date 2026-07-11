@@ -12,8 +12,8 @@ from mpl_toolkits.axes_grid1 import make_axes_locatable
 from mpl_toolkits.axes_grid1.inset_locator import inset_axes
 import matplotlib.tri as tri
 
-from utils_fenics.convert_array_to_dolfin_function import\
-        convert_array_to_dolfin_function
+from utils_fenics.convert_array_to_dolfinxx_function import\
+        convert_array_to_dolfinxx_function
 
 import pdb #Equivalent of keyboard in MATLAB, just add "pdb.set_trace()"
 
@@ -23,8 +23,8 @@ def plot_fem_function_fenics_2d(function_space, nodal_values,
                                 fig_size, colorbar_limits,
                                 plot_hline_flag):
 
-    #=== Convert array to dolfin function ===#
-    nodal_values_fe = convert_array_to_dolfin_function(function_space, nodal_values)
+    #=== Convert array to dolfinxx function ===#
+    nodal_values_fe = convert_array_to_dolfinxx_function(function_space, nodal_values)
 
     #=== Extract mesh and triangulate ===#
     mesh = nodal_values_fe.function_space().mesh()

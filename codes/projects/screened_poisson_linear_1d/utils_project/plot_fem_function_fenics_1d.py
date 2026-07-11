@@ -9,8 +9,8 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 plt.ioff() # Turn interactive plotting off
 
-from utils_fenics.convert_array_to_dolfin_function import\
-        convert_array_to_dolfin_function
+from utils_fenics.convert_array_to_dolfinxx_function import\
+        convert_array_to_dolfinxx_function
 
 import pdb #Equivalent of keyboard in MATLAB, just add "pdb.set_trace()"
 
@@ -19,8 +19,8 @@ def plot_fem_function_fenics_1d(function_space, nodal_values,
                                 fig_size,
                                 x_axis_limits, y_axis_limits):
 
-    #=== Convert array to dolfin function ===#
-    nodal_values_fe = convert_array_to_dolfin_function(function_space, nodal_values)
+    #=== Convert array to dolfinxx function ===#
+    nodal_values_fe = convert_array_to_dolfinxx_function(function_space, nodal_values)
 
     #=== Extract mesh and triangulate ===#
     mesh = nodal_values_fe.function_space().mesh()

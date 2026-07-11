@@ -1,53 +1,106 @@
+'''Constructs project specific filepaths for saving generated objects
+
+Author: Hwan Goh, Oden Institute, Austin, Texas 2020
+Modified for 2D Advection-Diffusion 2026
+'''
 import os
 import sys
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, '/home/jlzhao/uq-vae/codes/src')
+from utils_io.value_to_string import value_to_string
 
+###############################################################################
+#                               Project File Paths                            #
+###############################################################################
 class FilePaths:
     def __init__(self, options):
-        # 如果 options 中有 advection_diffusion 标志，则使用独立路径
-        if hasattr(options, 'advection_diffusion') and options.advection_diffusion == 1:
-            self.directory_dataset = '/home/jlzhao/uq-vae/datasets/advection_diffusion_2d/'
-            self.project_name = 'advection_diffusion_2d'
-        else:
-            self.directory_dataset = options.directory_dataset
-            self.project_name = options.project_name
 
-        # 确保目录存在
-        os.makedirs(self.directory_dataset, exist_ok=True)
+        ################
+        #   Case Name  #
+        ################
+        #=== Defining Filenames ===#
+        data_options = 'm%d_n%d'%(options.mesh_dimensions, options.parameter_dimensions)
+        
+        #=========================================
+        #  直接固定为 2D Poisson 数据路径（无判断）
+        #=========================================
+        self.directory_dataset = '/home/jlzhao/uq-vae/datasets/advection_diffusion_2d/advection_diffusion_2d/'
+        project_name = 'advection_diffusion_2d'
+        
+        # 拼接最终数据集路径并自动创建文件夹；与 utils_project.FilePathsProject 保持一致
+        self.directory_dataset += data_options + '/'
+        if not os.path.exists(self.directory_dataset):
+            os.makedirs(self.directory_dataset, exist_ok=True)
+        print('directory_dataset: %s'%(self.directory_dataset))
 
-        # 定义子目录
-        self.directory_parameters = os.path.join(self.directory_dataset, 'parameters')
-        self.directory_states = os.path.join(self.directory_dataset, 'states')
-        self.directory_prior = os.path.join(self.directory_dataset, 'prior')
-        self.directory_observations = os.path.join(self.directory_dataset, 'observations')
+        #=== Train or Test ===#
+        train_or_test = 'train_'
+        if getattr(options, 'generate_train_data', False) == True:
+            train_or_test = 'train_'
+        if getattr(options, 'generate_test_data', False) == True:
+            train_or_test = 'test_'
 
-        # 创建子目录
-        for d in [self.directory_parameters, self.directory_states,
-                  self.directory_prior, self.directory_observations]:
-            os.makedirs(d, exist_ok=True)
+        #=== Prior Properties (🌟 原汁原味恢复原生先验后缀动态组装) ===#
+        prior_string = 'full_default'
+        
+        if getattr(options, 'prior_type_identity', False):
+            prior_string = self.prior_string('identity', options.prior_mean_identity)
+        if getattr(options, 'prior_type_diag', False):
+            prior_string = self.prior_string_diag('diag', options.prior_mean_diag)
+        if getattr(options, 'prior_type_full', False):
+            prior_string = self.prior_string_full('full', options.prior_mean_full)
+        if getattr(options, 'prior_type_laplacian', False):
+            prior_string = self.prior_string('laplacian', options.prior_mean_laplacian)
+            
+        # 🌟 核心对齐：让数据生成端根据 YAML 里的开关，自动算出来带特定参数的特征尾缀
+        if getattr(options, 'prior_type_blp_reg', False) or getattr(options, 'prior_type_blp_train', False) or getattr(options, 'prior_type_blp_test', False):
+            if train_or_test == 'train_':
+                prior_string = self.prior_string_blp('blp', options.prior_mean_blp_train, options.prior_gamma_blp_train, options.prior_delta_blp_train)
+            else:
+                prior_string = self.prior_string_blp('blp', options.prior_mean_blp_test, options.prior_gamma_blp_test, options.prior_delta_blp_test)
+                
+        if getattr(options, 'prior_type_ac_reg', False) or getattr(options, 'prior_type_ac_train', False) or getattr(options, 'prior_type_ac_test', False):
+            if train_or_test == 'train_':
+                prior_string = self.prior_string_ac('ac', options.prior_mean_ac_train, options.prior_variance_ac_train, options.prior_corr_ac_train)
+            else:
+                prior_string = self.prior_string_ac('ac', options.prior_mean_ac_test, options.prior_variance_ac_test, options.prior_corr_ac_test)
 
-        # 文件名模板（与 dataset_io.py 和 prior_io.py 一致）
-        self.filename_prior_mean = 'prior_mean'
-        self.filename_prior_covariance = 'prior_covariance'
-        self.filename_prior_covariance_inverse = 'prior_covariance_inverse'
-        self.filename_prior_covariance_cholesky = 'prior_covariance_cholesky'
-        self.filename_prior_covariance_cholesky_inverse = 'prior_covariance_cholesky_inverse'
-        self.filename_parameter = 'parameter'
-        self.filename_state_full = 'state_full'
-        self.filename_obs_indices = 'obs_indices'
-        self.filename_state_obs = 'state_obs'
-        self.filename_obs_points = 'obs_points'
-        self.filename_obs_values = 'obs_values'
-        self.filename_obs_noise = 'obs_noise'
+        ################
+        #   Datasets   #
+        ################
+        self.forward_matrix = self.directory_dataset + project_name + '_forward_matrix_' + data_options
 
-        # 完整路径属性（供 dataset_io.py 和 prior_io.py 使用）
-        self.prior_mean = os.path.join(self.directory_prior, self.filename_prior_mean)
-        self.prior_covariance = os.path.join(self.directory_prior, self.filename_prior_covariance)
-        self.prior_covariance_inverse = os.path.join(self.directory_prior, self.filename_prior_covariance_inverse)
-        self.prior_covariance_cholesky = os.path.join(self.directory_prior, self.filename_prior_covariance_cholesky)
-        self.prior_covariance_cholesky_inverse = os.path.join(self.directory_prior, self.filename_prior_covariance_cholesky_inverse)
-        self.parameter = os.path.join(self.directory_parameters, self.filename_parameter)
-        self.state_full = os.path.join(self.directory_states, self.filename_state_full)
-        self.obs_indices = os.path.join(self.directory_observations, self.filename_obs_indices)
-        self.state_obs = os.path.join(self.directory_observations, self.filename_state_obs)
-        self.obs_points = os.path.join(self.directory_observations, self.filename_obs_points)
+        #=== Parameters ===#
+        self.parameter = self.directory_dataset + project_name + '_parameter_' + train_or_test + 'd%d_' %(options.num_data) + data_options + '_' + prior_string
+
+        #=== State ===#
+        self.obs_indices = self.directory_dataset + project_name + '_obs_indices_' + 'o%d_'%(options.num_obs_points) + data_options
+        self.state_full = self.directory_dataset + project_name + '_state_full_' + train_or_test + 'd%d_' %(options.num_data) + data_options + '_' + prior_string
+        self.state_obs = self.directory_dataset + project_name + '_state_obs_' + train_or_test + 'o%d_d%d_'%(options.num_obs_points, options.num_data) + data_options + '_' + prior_string
+
+        #=== Prior ===#
+        self.prior_mean = self.directory_dataset + 'prior_mean_' + data_options + '_' + prior_string
+        self.prior_covariance = self.directory_dataset + 'prior_covariance_' + data_options + '_' + prior_string
+        self.prior_covariance_inverse = self.directory_dataset + 'prior_covariance_inverse_' + data_options + '_' + prior_string
+        self.prior_covariance_cholesky = self.directory_dataset + 'prior_covariance_cholesky_' + data_options + '_' + prior_string
+        self.prior_covariance_cholesky_inverse = self.directory_dataset + 'prior_covariance_cholesky_inverse_' + data_options + '_' + prior_string
+
+        self.obs_points = self.directory_dataset + 'obs_points.csv'
+        self.directory_figures = 'Figures/'
+
+    ###############################################################################
+    #                               Prior Strings                                 #
+    ###############################################################################
+    def prior_string_diag(self, prior_type, mean):
+        return '%s_%s'%(prior_type, value_to_string(mean))
+
+    def prior_string_full(self, prior_type, mean):
+        return '%s_%s'%(prior_type, value_to_string(mean))
+        
+    def prior_string(self, prior_type, mean):
+        return '%s_%s'%(prior_type, value_to_string(mean))
+
+    def prior_string_blp(self, prior_type, mean, gamma, delta):
+        return '%s_%s_%s_%s'%(prior_type, value_to_string(mean), value_to_string(gamma), value_to_string(delta))
+
+    def prior_string_ac(self, prior_type, mean, variance, corr):
+        return '%s_%s_%s_%s'%(prior_type, mean, value_to_string(variance), value_to_string(corr))

@@ -24,11 +24,24 @@ Inputs:
 
 Author: Hwan Goh, Oden Institute, Austin, Texas 2020
 '''
-import os
+'''Constructs filepaths for saving and loading uq-vae related objects
 
+Author: Hwan Goh, Oden Institute, Austin, Texas 2020
+Modified and Aligned for 2D Advection-Diffusion 2026
+'''
+'''Constructs filepaths for saving and loading uq-vae related objects
+
+Author: Hwan Goh, Oden Institute, Austin, Texas 2020
+Modified and Aligned for 2D Advection-Diffusion 2026
+'''
+import os
+import sys
+
+# 注入项目核心库
+sys.path.insert(0, '/home/jlzhao/uq-vae/codes/src')
 from utils_io.value_to_string import value_to_string
 
-import pdb #Equivalent of keyboard in MATLAB, just add "pdb.set_trace()"
+import pdb 
 
 ###############################################################################
 #                                 FilePaths                                   #
@@ -36,13 +49,9 @@ import pdb #Equivalent of keyboard in MATLAB, just add "pdb.set_trace()"
 class FilePaths():
     def __init__(self, hyperp, options, project_paths):
 
-        ####################
-        #   From Project   #
-        ####################
-        #=== Project ===#
         self.project = project_paths
 
-        #=== Datasets ===#
+        # Datasets 保持不变
         self.poi_train = project_paths.poi_train
         self.poi_test = project_paths.poi_test
         self.poi_specific = project_paths.poi_specific
@@ -50,7 +59,7 @@ class FilePaths():
         self.qoi_test = project_paths.qoi_test
         self.qoi_specific = project_paths.qoi_specific
 
-        #=== Prior ===#
+        # Prior
         self.prior_string_reg = project_paths.prior_string_reg
         self.prior_mean = project_paths.prior_mean
         self.prior_covariance = project_paths.prior_covariance
@@ -58,60 +67,35 @@ class FilePaths():
         self.prior_covariance_cholesky = project_paths.prior_covariance_cholesky
         self.prior_covariance_cholesky_inverse = project_paths.prior_covariance_cholesky_inverse
 
-        #=== Case Name ===#
         self.case_name = project_paths.case_name
 
-        #=== Neural Network Architecture and Regularization ===#
+        #=== Neural Network Architecture ===#
         autoencoder_type = 'VAE'
-        if options.resnet == True:
-            resnet = 'res_'
-        else:
-            resnet = 'nores_'
-        if options.model_aware == True:
-            forward_model_type = 'maware_'
-        if options.model_augmented == True:
-            forward_model_type = 'maug_'
+        resnet = 'res_' if options.resnet else 'nores_'
+        
+        forward_model_type = 'maware_' if getattr(options, 'model_aware', False) else \
+                             ('maug_' if getattr(options, 'model_augmented', False) else '')
 
         #=== File Name ===#
         penalty_js_string = value_to_string(hyperp.penalty_js)
-        if "posterior_diagonal_covariance" in options:
-            self.nn_name = autoencoder_type + '_' + forward_model_type + resnet +\
-                self.prior_string_reg +\
-                '_hle%d_hld%d_hne%d_hnd%d_%s_pjs%s_d%d_b%d_e%d' %(
+        # 兼容性读取 num_data
+        num_data = getattr(options, 'num_data_train_load', 5000)
+        
+        suffix = '_hle%d_hld%d_hne%d_hnd%d_%s_pjs%s_d%d_b%d_e%d' %(
                         hyperp.num_hidden_layers_encoder, hyperp.num_hidden_layers_decoder,
                         hyperp.num_hidden_nodes_encoder, hyperp.num_hidden_nodes_decoder,
-                        hyperp.activation,
-                        penalty_js_string,
-                        hyperp.num_data_train, hyperp.batch_size, hyperp.num_epochs)
+                        hyperp.activation, penalty_js_string,
+                        num_data, hyperp.batch_size, hyperp.num_epochs)
 
-        if "posterior_full_covariance" in options:
-            self.nn_name = autoencoder_type + '_full_' + forward_model_type + resnet +\
-                self.prior_string_reg +\
-                '_hle%d_hld%d_hne%d_hnd%d_%s_pjs%s_d%d_b%d_e%d' %(
-                        hyperp.num_hidden_layers_encoder, hyperp.num_hidden_layers_decoder,
-                        hyperp.num_hidden_nodes_encoder, hyperp.num_hidden_nodes_decoder,
-                        hyperp.activation,
-                        penalty_js_string,
-                        hyperp.num_data_train, hyperp.batch_size, hyperp.num_epochs)
+        if "posterior_diagonal_covariance" in options.__dict__ or hasattr(options, 'posterior_diagonal_covariance'):
+            self.nn_name = autoencoder_type + '_' + forward_model_type + resnet + self.prior_string_reg + suffix
+        elif "posterior_full_covariance" in options.__dict__ or hasattr(options, 'posterior_full_covariance'):
+            self.nn_name = autoencoder_type + '_full_' + forward_model_type + resnet + self.prior_string_reg + suffix
+        elif "posterior_iaf" in options.__dict__ or hasattr(options, 'posterior_iaf'):
+            iaf_type = 'IAFLSTM_' if getattr(options, 'iaf_lstm_update', False) else 'IAF_'
+            self.nn_name = autoencoder_type + iaf_type + forward_model_type + resnet + self.prior_string_reg + suffix
 
-        if "posterior_iaf" in options:
-            if options.iaf_lstm_update == True:
-                iaf_type_string = 'IAFLSTM_'
-            else:
-                iaf_type_string = 'IAF_'
-            self.nn_name = autoencoder_type + iaf_type_string + forward_model_type + resnet +\
-                self.prior_string_reg +\
-                '_hle%d_hld%d_hne%d_hnd%d_%s_hli%d_hni%d_%s_pjs%s_d%d_b%d_e%d'\
-                %(hyperp.num_hidden_layers_encoder, hyperp.num_hidden_layers_decoder,
-                  hyperp.num_hidden_nodes_encoder, hyperp.num_hidden_nodes_decoder,
-                  hyperp.activation,
-                  hyperp.num_iaf_transforms, hyperp.num_hidden_nodes_iaf,
-                  hyperp.activation_iaf,
-                  penalty_js_string,
-                  hyperp.num_data_train, hyperp.batch_size, hyperp.num_epochs)
-
-        #=== Filename ===#
-        self.case_and_nn_name = self.case_name + '/' + self.nn_name
+        self.case_and_nn_name = os.path.join(self.case_name, self.nn_name)
 
 ###############################################################################
 #                               Derived Classes                               #
@@ -119,88 +103,47 @@ class FilePaths():
 class FilePathsTraining(FilePaths):
     def __init__(self, *args, **kwargs):
         super(FilePathsTraining, self).__init__(*args, **kwargs)
-
-        #=== Saving Trained Neural Network and Tensorboard ===#
-        self.directory_trained_nn = '../../../../trained_nns/' + self.case_and_nn_name
-        self.trained_nn = self.directory_trained_nn + '/' + self.nn_name
-        self.directory_tensorboard = '../../../../tensorboard/' + self.case_and_nn_name
-
-class FilePathsHyperparameterOptimization(FilePaths):
-    def __init__(self, *args, **kwargs):
-        super(FilePathsHyperparameterOptimization, self).__init__(*args, **kwargs)
-
-        #=== Parent Directory ===#
-        self.directory_hyperp_opt = '../../../../hyperparameter_optimization'
-
-        #=== Saving Trained Neural Network and Tensorboard ===#
-        self.directory_trained_nn = self.directory_hyperp_opt + '/trained_nns/' +\
-                self.case_and_nn_name
-        self.trained_nn = self.directory_trained_nn + '/' + self.nn_name
-        self.directory_tensorboard = self.directory_hyperp_opt + '/tensorboard/' +\
-                self.case_and_nn_name
-
-        #=== Saving Hyperparameter Optimization Outputs  ===#
-        self.directory_hyperp_opt_outputs = self.directory_hyperp_opt + '/outputs/' +\
-                self.case_name
-        self.hyperp_opt_skopt_res = self.directory_hyperp_opt_outputs +\
-                '/hyperp_opt_result.pkl'
-        self.hyperp_opt_optimal_parameters = self.directory_hyperp_opt_outputs +\
-                '/optimal_set_of_hyperparameters.txt'
-        self.hyperp_opt_scenarios_trained = self.directory_hyperp_opt_outputs +\
-                '/scenarios_trained.txt'
-        self.hyperp_opt_validation_losses = self.directory_hyperp_opt_outputs +\
-                '/validation_losses.csv'
-        self.hyperp_opt_convergence = self.directory_hyperp_opt_outputs +\
-                '/convergence.png'
-
-        #=== For Deleting Suboptimal Networks ===#
-        self.directory_hyperp_opt_trained_nn_case = self.directory_hyperp_opt +\
-                '/trained_nns/' + self.case_name
-        self.directory_hyperp_opt_tensorboard_case = self.directory_hyperp_opt +\
-                '/tensorboard/' + self.case_name
+        self.directory_trained_nn = os.path.join('/home/jlzhao/uq-vae/trained_nns', self.case_and_nn_name)
+        self.trained_nn = os.path.join(self.directory_trained_nn, self.nn_name)
+        self.directory_tensorboard = os.path.join('/home/jlzhao/uq-vae/tensorboard', self.case_and_nn_name)
+        # 递归创建目录更安全
+        os.makedirs(self.directory_trained_nn, exist_ok=True)
+        os.makedirs(self.directory_tensorboard, exist_ok=True)
 
 class FilePathsPredictionAndPlotting(FilePaths):
     def __init__(self, *args, **kwargs):
         super(FilePathsPredictionAndPlotting, self).__init__(*args, **kwargs)
+        self.directory_trained_nn = os.path.join('/home/jlzhao/uq-vae/trained_nns', self.case_and_nn_name)
+        self.trained_nn = os.path.join(self.directory_trained_nn, self.nn_name)
 
-        #=== File Path for Loading Trained Neural Network ===#
-        self.directory_trained_nn = '../../../../trained_nns/' + self.case_and_nn_name
-        self.trained_nn = self.directory_trained_nn + '/' + self.nn_name
-
-        #=== File Path for Loading Displayable Test Data ===#
         self.parameter_test = self.directory_trained_nn + '/parameter_test'
         self.state_test = self.directory_trained_nn + '/state_test'
-
-        #=== File Path for Loading Displayable Predictions ===#
         self.parameter_pred = self.directory_trained_nn + '_parameter_pred'
         self.state_pred = self.directory_trained_nn + '_state_pred'
 
-        #=== File Path for Saving Figures ===#
-        self.directory_figures = '../../../../figures/' + self.case_and_nn_name
-        self.figures = self.directory_figures + '/' + self.nn_name
-        self.figure_parameter_test = self.directory_figures + '/parameter_test'
-        self.figure_state_test = self.directory_figures+ '/state_test'
-        self.figure_parameter_pred = self.directory_figures + '/parameter_pred'
-        self.figure_state_pred = self.directory_figures + '/state_pred'
-        self.figure_posterior_mean = self.directory_figures + '/posterior_mean'
-        self.figure_parameter_cross_section = self.directory_figures + '/parameter_cross_section'
-        self.figure_posterior_covariance = self.directory_figures + '/posterior_covariance'
-        self.figure_bivariate_pred = self.directory_figures + '/bivariate_pred'
-        self.figure_bivariate_true = self.directory_figures + '/bivariate_true'
+        # 🌟 修复：绝对路径 figure 保存，并补齐所有原本被省略的绘图路径！
+        self.directory_figures = os.path.join('/home/jlzhao/uq-vae/figures', self.case_and_nn_name)
+        self.figures = os.path.join(self.directory_figures, self.nn_name)
+        
+        self.figure_parameter_test = os.path.join(self.directory_figures, 'parameter_test')
+        self.figure_state_test = os.path.join(self.directory_figures, 'state_test')
+        self.figure_parameter_pred = os.path.join(self.directory_figures, 'parameter_pred')
+        self.figure_state_pred = os.path.join(self.directory_figures, 'state_pred')
+        self.figure_posterior_mean = os.path.join(self.directory_figures, 'posterior_mean')
+        self.figure_parameter_cross_section = os.path.join(self.directory_figures, 'parameter_cross_section')
+        self.figure_posterior_covariance = os.path.join(self.directory_figures, 'posterior_covariance')
+        self.figure_bivariate_pred = os.path.join(self.directory_figures, 'bivariate_pred')
+        self.figure_bivariate_true = os.path.join(self.directory_figures, 'bivariate_true')
 
-        #=== File Path for vtk Files ===#
-        self.figure_vtk_parameter_test = self.directory_figures + '/parameter_test'
-        self.figure_vtk_state_test = self.directory_figures + '/state_test'
-        self.figure_vtk_parameter_pred = self.directory_figures + '/parameter_pred'
-        self.figure_vtk_state_pred = self.directory_figures + '/state_pred'
+        self.figure_vtk_parameter_test = os.path.join(self.directory_figures, 'parameter_test')
+        self.figure_vtk_state_test = os.path.join(self.directory_figures, 'state_test')
+        self.figure_vtk_parameter_pred = os.path.join(self.directory_figures, 'parameter_pred')
+        self.figure_vtk_state_pred = os.path.join(self.directory_figures, 'state_pred')
 
-        #=== File Path for Movie ===#
-        self.directory_movie = '../../../../movies/' + self.case_and_nn_name
-        self.figure_posterior_mean_movie = self.directory_movie +\
-                '/posterior_mean_movie'
-        self.figure_parameter_cross_section_movie = self.directory_movie +\
-                '/parameter_cross_section_movie'
+        # 🌟 修复：绝对路径 movie 保存
+        self.directory_movie = os.path.join('/home/jlzhao/uq-vae/movies', self.case_and_nn_name)
+        self.figure_posterior_mean_movie = os.path.join(self.directory_movie, 'posterior_mean_movie')
+        self.figure_parameter_cross_section_movie = os.path.join(self.directory_movie, 'parameter_cross_section_movie')
 
-        #=== Creating Directories ===#
-        if not os.path.exists(self.directory_figures):
-            os.makedirs(self.directory_figures)
+        os.makedirs(self.directory_figures, exist_ok=True)
+        os.makedirs(self.directory_movie, exist_ok=True)

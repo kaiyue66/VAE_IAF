@@ -27,8 +27,13 @@ Author: Hwan Goh, Oden Institute, Austin, Texas 2020
 '''
 import os
 import sys
-sys.path.insert(0, os.path.realpath('../../../src'))
-sys.path.insert(0, os.path.realpath('..'))
+src_path = '/home/jlzhao/uq-vae/codes/src'
+if src_path not in sys.path:
+    sys.path.insert(0, src_path)
+
+script_dir = '/home/jlzhao/uq-vae/codes/projects/test_discrete_parameter'
+if script_dir not in sys.path:
+    sys.path.insert(0, script_dir)
 
 import numpy as np
 import pandas as pd
@@ -63,11 +68,11 @@ class Options:
     discrete_exponential = False
 
     #=== Select Train or Test Set ===#
-    generate_train_data = True
-    generate_test_data = False
+    generate_train_data = False 
+    generate_test_data = True
 
     #=== Data Properties ===#
-    num_data = 5000
+    num_data = 200 #5000
     mesh_dimensions = 100
     parameter_dimensions = 2
     num_obs_points = 20

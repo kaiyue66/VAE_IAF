@@ -28,6 +28,11 @@ import tensorflow as tf
 import numpy as np
 import pandas as pd
 
+sys.path.insert(0, '/home/jlzhao/uq-vae/codes/src')
+
+script_dir = '/home/jlzhao/uq-vae/codes/projects/advection_diffusion_2d'
+if script_dir not in sys.path:
+    sys.path.insert(0, script_dir)
 # Import src code
 from utils_training.form_train_val_test import form_train_val_test_tf_batches
 from neural_networks.nn_vae import VAE

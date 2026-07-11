@@ -37,7 +37,7 @@ class FilePathsProject:
         ################
         #=== Defining Filenames ===#
         data_options = 'm%d_n%d'%(options.mesh_dimensions, options.parameter_dimensions)
-        directory_dataset = '../../../../../datasets/simple_1d/'
+        directory_dataset = '/home/jlzhao/uq-vae/datasets/simple_1d/'
         if hasattr(options, 'discrete_polynomial') and options.discrete_polynomial == 1:
             project_name = 'discrete_polynomial_1d'
         if hasattr(options, 'discrete_exponential') and options.discrete_exponential == 1:

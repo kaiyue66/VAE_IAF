@@ -15,3 +15,4 @@ overwrite_server_runs_branch
 quick_git
 retrieve*
 slurm*
+.aider*

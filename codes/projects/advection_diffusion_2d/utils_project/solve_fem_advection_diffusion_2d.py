@@ -51,7 +51,7 @@ class SolveFEMAdvectionDiffusion2D:
         ###############################
         for m in range(1, parameters.shape[0]):
             #=== Setting up Initial Structures ===#
-            state_current = tf.expand_dims(parameters[0,:],axis=0)
+            state_current = tf.expand_dims(parameters[m,:],axis=0)
             state_obs_m = tf.gather(state_current, self.obs_indices, axis=1)
 
             #=== Time Stepping ===#

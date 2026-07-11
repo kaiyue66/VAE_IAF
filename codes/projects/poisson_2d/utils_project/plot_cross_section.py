@@ -10,8 +10,8 @@ from mpl_toolkits.axes_grid1.inset_locator import inset_axes
 plt.ioff() # Turn interactive plotting off
 import matplotlib.tri as tri
 
-from utils_fenics.convert_array_to_dolfin_function import\
-        convert_array_to_dolfin_function
+from utils_fenics.convert_array_to_dolfinxx_function import\
+        convert_array_to_dolfinxx_function
 
 import pdb #Equivalent of keyboard in MATLAB, just add "pdb.set_trace()"
 
@@ -22,10 +22,10 @@ def plot_cross_section(function_space,
                        filepath,
                        y_axis_limits):
 
-    #=== Convert array to dolfin function ===#
-    parameter_fe = convert_array_to_dolfin_function(function_space, parameter)
-    mean_fe = convert_array_to_dolfin_function(function_space, mean)
-    cov_fe = convert_array_to_dolfin_function(function_space, cov)
+    #=== Convert array to dolfinxx function ===#
+    parameter_fe = convert_array_to_dolfinxx_function(function_space, parameter)
+    mean_fe = convert_array_to_dolfinxx_function(function_space, mean)
+    cov_fe = convert_array_to_dolfinxx_function(function_space, cov)
 
     #=== Extract mesh and triangulate ===#
     mesh = parameter_fe.function_space().mesh()

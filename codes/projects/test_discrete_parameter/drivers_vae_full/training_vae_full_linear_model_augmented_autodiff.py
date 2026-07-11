@@ -28,8 +28,13 @@ Author: Hwan Goh, Oden Institute, Austin, Texas 2020
 '''
 import os
 import sys
-sys.path.insert(0, os.path.realpath('../../../src'))
-sys.path.insert(0, os.path.realpath('..'))
+src_path = '/home/jlzhao/uq-vae/codes/src'
+if src_path not in sys.path:
+    sys.path.insert(0, src_path)
+    
+script_dir = '/home/jlzhao/uq-vae/codes/projects/test_discrete_parameter'
+if script_dir not in sys.path:
+    sys.path.insert(0, script_dir)
 
 import yaml
 from attrdict import AttrDict
@@ -69,14 +74,14 @@ def add_options(options):
 if __name__ == "__main__":
 
     #=== Hyperparameters ===#
-    with open('../config_files/hyperparameters_vae_full.yaml') as f:
+    with open('/home/jlzhao/uq-vae/codes/projects/test_discrete_parameter/config_files/hyperparameters_vae_full.yaml') as f:
         hyperp = yaml.safe_load(f)
     if len(sys.argv) > 1:
         hyperp = command_line_json_string_to_dict(sys.argv[1], hyperp)
     hyperp = AttrDict(hyperp)
 
     #=== Options ===#
-    with open('../config_files/options_vae_full.yaml') as f:
+    with open('/home/jlzhao/uq-vae/codes/projects/test_discrete_parameter/config_files/options_vae_full.yaml') as f:
         options = yaml.safe_load(f)
     options = AttrDict(options)
     options = add_options(options)

@@ -21,13 +21,19 @@ class SolveFEMPrematricesPoisson2D:
         self.boundary_matrix = boundary_matrix
         self.load_vector = load_vector
 
+    def latent_to_diffusion(self, parameters):
+        """将 latent Gaussian field m 转换为正扩散系数 a。"""
+        epsilon = tf.cast(getattr(self.options, 'epsilon', 1e-6), parameters.dtype)
+        return tf.nn.softplus(parameters) + epsilon
+
 ###############################################################################
 #                                 PDE Solvers                                 #
 ###############################################################################
     def solve_pde_prematrices(self, parameters):
 
         #=== Solving PDE ===#
-        prestiffness = tf.linalg.matmul(self.prestiffness, tf.transpose(parameters))
+        diffusion = self.latent_to_diffusion(parameters)
+        prestiffness = tf.linalg.matmul(self.prestiffness, tf.transpose(diffusion))
         stiffness_matrix = tf.reshape(prestiffness[:,0],
                     (self.options.parameter_dimensions, self.options.parameter_dimensions))
         state = tf.transpose(
@@ -50,7 +56,8 @@ class SolveFEMPrematricesPoisson2D:
         state = tf.Variable(tf.zeros((parameters.shape[0], self.options.parameter_dimensions)))
 
         #=== Solving PDE ===#
-        prestiffness = tf.linalg.matmul(self.prestiffness, tf.transpose(parameters))
+        diffusion = self.latent_to_diffusion(parameters)
+        prestiffness = tf.linalg.matmul(self.prestiffness, tf.transpose(diffusion))
         for n in range(0, parameters.shape[0]):
             stiffness_matrix = tf.reshape(prestiffness[:,n:n+1],
                     (self.options.parameter_dimensions, self.options.parameter_dimensions))
@@ -69,16 +76,17 @@ class SolveFEMPrematricesPoisson2D:
     def solve_pde_prematrices_sparse(self, parameters):
 
         #=== Solving PDE ===#
+        diffusion = self.latent_to_diffusion(parameters)
         stiffness_matrix = tf.reshape(
                 tf.sparse.sparse_dense_matmul(
-                    self.prestiffness, tf.expand_dims(tf.transpose(parameters[0,:]), axis=1)),
+                    self.prestiffness, tf.expand_dims(tf.transpose(diffusion[0,:]), axis=1)),
                     (self.options.parameter_dimensions, self.options.parameter_dimensions))
         state = tf.transpose(
                 tf.linalg.solve(stiffness_matrix + self.boundary_matrix, self.load_vector))
         for n in range(1, parameters.shape[0]):
             stiffness_matrix = tf.reshape(
                     tf.sparse.sparse_dense_matmul(
-                        self.prestiffness, tf.expand_dims(tf.transpose(parameters[n,:]), axis=1)),
+                        self.prestiffness, tf.expand_dims(tf.transpose(diffusion[n,:]), axis=1)),
                     (self.options.parameter_dimensions, self.options.parameter_dimensions))
             solution = tf.linalg.solve(stiffness_matrix + self.boundary_matrix, self.load_vector)
             state = tf.concat([state, tf.transpose(solution)], axis=0)

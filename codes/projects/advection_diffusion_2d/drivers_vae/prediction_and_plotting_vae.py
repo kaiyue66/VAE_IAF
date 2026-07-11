@@ -25,8 +25,14 @@ Author: Hwan Goh, Oden Institute, Austin, Texas 2020
 '''
 import os
 import sys
-sys.path.insert(0, os.path.realpath('../../../src'))
-sys.path.insert(0, os.path.realpath('..'))
+
+src_path = '/home/jlzhao/uq-vae/codes/src'
+if src_path not in sys.path:
+    sys.path.insert(0, src_path)
+    
+script_dir = '/home/jlzhao/uq-vae/codes/projects/advection_diffusion_2d'
+if script_dir not in sys.path:
+    sys.path.insert(0, script_dir)
 
 import yaml
 from attrdict import AttrDict
@@ -37,20 +43,17 @@ from utils_io.filepaths_vae import FilePathsPredictionAndPlotting
 
 # Import FilePaths class and plotting routine
 from utils_project.filepaths_project import FilePathsProject
-# from utils_project.prediction_and_plotting_routine_vae import predict_and_plot
 from utils_project.prediction_and_plotting_routine_vae_fenics import predict_and_plot
 from utils_project.plot_and_save_metrics import plot_and_save_metrics
 
-import pdb #Equivalent of keyboard in MATLAB, just add "pdb.set_trace()"
+import pdb # Equivalent of keyboard in MATLAB, just add "pdb.set_trace()"
 
 ###############################################################################
 #                                 Add Options                                 #
 ###############################################################################
 def add_options(options):
-
     options.model_aware = False
     options.model_augmented = True
-
     return options
 
 ###############################################################################
@@ -59,14 +62,14 @@ def add_options(options):
 if __name__ == "__main__":
 
     #=== Hyperparameters ===#
-    with open('../config_files/hyperparameters_vae.yaml') as f:
+    with open('/home/jlzhao/uq-vae/codes/projects/advection_diffusion_2d/config_files/hyperparameters_vae.yaml') as f:
         hyperp = yaml.safe_load(f)
     if len(sys.argv) > 1: # if run from scheduler
         hyperp = command_line_json_string_to_dict(sys.argv[1], hyperp)
     hyperp = AttrDict(hyperp)
 
     #=== Options ===#
-    with open('../config_files/options_vae.yaml') as f:
+    with open('/home/jlzhao/uq-vae/codes/projects/advection_diffusion_2d/config_files/options_vae.yaml') as f:
         options = yaml.load(f, Loader=yaml.FullLoader)
     options = AttrDict(options)
     options = add_options(options)
@@ -76,8 +79,17 @@ if __name__ == "__main__":
     project_paths = FilePathsProject(options)
     filepaths = FilePathsPredictionAndPlotting(hyperp, options, project_paths)
 
-    #=== Predict and Save ===#
-    predict_and_plot(hyperp, options, filepaths)
+    # 生成多样本预测图
+    sample_indices = [0, 1, 2, 3, 4]
+    predict_and_plot(
+            hyperp,
+            options,
+            filepaths,
+            sample_indices=sample_indices,
+            save_individual_plots=False,
+            save_summary_panel=True)
 
-    #=== Plot and Save ===#
+    # 生成训练指标图
     plot_and_save_metrics(hyperp, options, filepaths)
+    
+    print("\n预测流程完成。")

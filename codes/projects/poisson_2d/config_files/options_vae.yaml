@@ -2,7 +2,7 @@
 resnet : False
 
 #=== Load Dataset Size ===#
-num_data_train_load : 10000
+num_data_train_load : 1000
 num_data_test_load : 200
 num_data_test : 200
 
@@ -12,10 +12,10 @@ obs_type : "obs"
 num_obs_points : 10
 
 #=== Noise Properties ===#
-add_noise : True
+add_noise : False
 noise_level : 0.01
 
-#=== BiLaplacian Prior Properties ===#
+#=== BiLaplacian Prior Properties 单边拉普拉斯先验即p(u) ===#
 prior_type_blp_reg : True
 prior_mean_blp_reg : 2
 prior_gamma_blp_reg : 0.1
@@ -31,7 +31,7 @@ prior_mean_blp_test : 4
 prior_gamma_blp_test : 0.1
 prior_delta_blp_test : 0.5
 
-#=== Autocorrelation Prior Properties ===#
+#=== Autocorrelation Prior Properties自相关先验用于生成数据 ===#
 prior_type_AC_reg : False
 prior_mean_AC_reg : 2
 prior_variance_AC_reg : 2.0

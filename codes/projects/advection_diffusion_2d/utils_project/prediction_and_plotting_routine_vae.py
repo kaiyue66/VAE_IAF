@@ -22,8 +22,14 @@ Inputs:
 
 Author: Hwan Goh, Oden Institute, Austin, Texas 2020
 '''
+
+import os
 import sys
-sys.path.append('../../../../..')
+sys.path.insert(0, '/home/jlzhao/uq-vae/codes/src')
+
+script_dir = '/home/jlzhao/uq-vae/codes/projects/advection_diffusion_2d'
+if script_dir not in sys.path:
+    sys.path.insert(0, script_dir)
 
 import numpy as np
 import pandas as pd
